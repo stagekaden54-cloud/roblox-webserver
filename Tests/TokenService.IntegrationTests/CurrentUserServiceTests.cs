@@ -86,7 +86,8 @@ public sealed class CurrentUserServiceTests : IAsyncLifetime
         var token = await _tokenService.CreateSessionAsync(42);
         Assert.Equal(42L, await _tokenService.ValidateSessionAsync(token));
         _httpContext.Request.Headers["Cookie"] = $".ROBLOSECURITY={token}";
-        Assert.Contains(".ROBLOSECURITY", _httpContext.Request.Cookies.Keys);
+        Assert.True(_httpContext.Request.Cookies.TryGetValue(".ROBLOSECURITY", out var parsedCookie));
+        Assert.Equal(token, parsedCookie);
 
         Assert.Equal(42L, await _currentUserService.GetUserIdAsync());
     }
@@ -97,7 +98,8 @@ public sealed class CurrentUserServiceTests : IAsyncLifetime
         var token = await _tokenService.CreateSessionAsync(43);
         Assert.Equal(43L, await _tokenService.ValidateSessionAsync(token));
         _httpContext.Request.Headers["Cookie"] = $".PUPPYSECURITY={token}";
-        Assert.Contains(".PUPPYSECURITY", _httpContext.Request.Cookies.Keys);
+        Assert.True(_httpContext.Request.Cookies.TryGetValue(".PUPPYSECURITY", out var parsedCookie));
+        Assert.Equal(token, parsedCookie);
 
         Assert.Equal(43L, await _currentUserService.GetUserIdAsync());
     }
