@@ -59,8 +59,15 @@ builder.Services.AddHttpLogging(o =>
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.KnownNetworks.Clear();
-    options.KnownProxies.Clear();
+    // Never trust arbitrary client-supplied forwarding headers. Add only the
+    // actual reverse-proxy IPs through ForwardedHeaders:KnownProxies.
+    var knownProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>()
+        ?? Array.Empty<string>();
+    foreach (var proxy in knownProxies)
+    {
+        if (System.Net.IPAddress.TryParse(proxy, out var address))
+            options.KnownProxies.Add(address);
+    }
 });
 
 builder.Services.AddHostedService<ConsoleKeyListenerHostedService>();
