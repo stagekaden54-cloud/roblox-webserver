@@ -4,12 +4,16 @@ on:
   push:
     branches: [ "main" ]
     paths:
+      - "Api/Services/**"
+      - "Api/Controllers/MyController.cs"
       - "Assemblies/Common/**"
       - "Tests/TokenService.IntegrationTests/**"
       - ".github/workflows/session-revocation-tests.yml"
   pull_request:
     branches: [ "main" ]
     paths:
+      - "Api/Services/**"
+      - "Api/Controllers/MyController.cs"
       - "Assemblies/Common/**"
       - "Tests/TokenService.IntegrationTests/**"
       - ".github/workflows/session-revocation-tests.yml"
@@ -20,7 +24,7 @@ permissions:
 
 jobs:
   session-revocation:
-    name: Database-backed session revocation
+    name: Database-backed session and API identity tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -54,5 +58,5 @@ jobs:
       - name: Restore integration tests
         run: dotnet restore Tests/TokenService.IntegrationTests/TokenService.IntegrationTests.csproj
 
-      - name: Run session revocation tests
-        run: dotnet test Tests/TokenService.IntegrationTests/TokenService.IntegrationTests.csproj --configuration Release --no-restore --filter FullyQualifiedName~SessionRevocationTests --logger "console;verbosity=normal"
+      - name: Run session and API identity tests
+        run: dotnet test Tests/TokenService.IntegrationTests/TokenService.IntegrationTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~SessionRevocationTests|FullyQualifiedName~CurrentUserServiceTests" --logger "console;verbosity=normal"
