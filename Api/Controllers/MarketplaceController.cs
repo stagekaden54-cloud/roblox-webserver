@@ -355,67 +355,42 @@ namespace Api.Controllers
         [Consumes("application/x-www-form-urlencoded", "multipart/form-data", "application/json")]
         public async Task<IActionResult> ValidatePurchase([FromQuery] string receipt)
         {
+            if (string.IsNullOrWhiteSpace(receipt) && Request.HasFormContentType)
+                receipt = Request.Form["receipt"].FirstOrDefault();
+
+            if (string.IsNullOrWhiteSpace(receipt))
+                return BadRequest(new { isValid = false, error = "Receipt parameter is required" });
+
+            var connStr = GetConnStr();
+            if (string.IsNullOrWhiteSpace(connStr))
+                return StatusCode(503, new { isValid = false, error = "Purchase validation is unavailable" });
+
             try
             {
-                if (string.IsNullOrEmpty(receipt) && Request.HasFormContentType)
+                var logging = new AssetPurchaseLogging();
+                var sale = await logging.GetSaleByReceiptAsync(connStr, receipt);
+                if (sale == null || sale.BuyerUserId <= 0 || sale.AssetId <= 0)
                 {
-                    receipt = Request.Form["receipt"].FirstOrDefault();
-                }
-
-                if (string.IsNullOrEmpty(receipt))
-                {
-                    return BadRequest(new { error = "Receipt parameter is required" });
-                }
-
-                long playerId = 0;
-                long productId = 0;
-                long placeId = 0;
-                int currencyType = 1;
-                long currencySpent = 0;
-
-                var connStr = GetConnStr();
-                if (!string.IsNullOrWhiteSpace(connStr))
-                {
-                    try
-                    {
-                        var logging = new AssetPurchaseLogging();
-                        var sale = await logging.GetSaleByReceiptAsync(connStr, receipt);
-
-                        if (sale != null)
-                        {
-                            playerId = sale.BuyerUserId;
-                            productId = sale.AssetId;
-                            currencySpent = sale.Price;
-                            currencyType = sale.Currency;
-                        }
-                    }
-                    catch
-                    {
-                    }
+                    return Ok(new { isValid = false, receipt, message = "Receipt not found" });
                 }
 
                 return Ok(new
                 {
                     isValid = true,
                     receipt,
-                    playerId,
-                    productId,
-                    placeId,
-                    currencyType,
-                    currencySpent,
+                    playerId = sale.BuyerUserId,
+                    productId = sale.AssetId,
+                    placeId = 0,
+                    currencyType = sale.Currency,
+                    currencySpent = sale.Price,
                     message = "Purchase validated",
                     validatedAt = DateTime.UtcNow
                 });
             }
-            catch (Exception ex)
+            catch
             {
-                return Ok(new
-                {
-                    isValid = true,
-                    receipt = receipt ?? "unknown",
-                    error = ex.Message,
-                    message = "Validation error - allowing purchase"
-                });
+                // A validation outage must never authorize a purchase.
+                return StatusCode(500, new { isValid = false, error = "Receipt validation failed" });
             }
         }
 
