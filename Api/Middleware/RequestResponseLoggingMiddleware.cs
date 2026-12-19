@@ -94,12 +94,6 @@ public class RequestResponseLoggingMiddleware
         sb.AppendLine($"      Scheme: {request.Scheme}");
         sb.AppendLine($"      PathBase: {request.PathBase}");
         sb.AppendLine($"      Path: {request.Path}");
-        sb.AppendLine($"      QueryString: {request.QueryString}");
-        var rawTarget = request.HttpContext.Features.Get<IHttpRequestFeature>()?.RawTarget;
-        if (!string.IsNullOrEmpty(rawTarget))
-        {
-            sb.AppendLine($"      RawTarget: {rawTarget}");
-        }
         sb.AppendLine($"      Host: {request.Host}");
         sb.AppendLine($"      ClientCert: {request.HttpContext.Connection.ClientCertificate != null}");
 
@@ -112,58 +106,12 @@ public class RequestResponseLoggingMiddleware
             }
             else
             {
-                sb.AppendLine($"      {header.Key}: {Sanitize(header.Value)}");
+                sb.AppendLine($"      {header.Key}: {IsSensitiveHeader(header.Key) ? "[Redacted]" : Sanitize(header.Value)}");
             }
         }
 
-        // Body
-        string bodyText = string.Empty;
-        try
-        {
-            // Regardless of Content-Length, attempt to read the buffered body (covers chunked/proxy cases)
-            if (request.Body.CanSeek)
-            {
-                request.Body.Seek(0, SeekOrigin.Begin);
-            }
-            using var reader = new StreamReader(request.Body, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
-            bodyText = await reader.ReadToEndAsync();
-            if (request.Body.CanSeek)
-            {
-                request.Body.Seek(0, SeekOrigin.Begin);
-            }
-        }
-        catch
-        {
-            // Ignore body read errors; continue logging other parts
-        }
-
-        if (!string.IsNullOrWhiteSpace(bodyText))
-        {
-            sb.AppendLine("      Body:");
-            var display = bodyText.Length > 300 ? bodyText.Substring(0, 300) + "... [truncated]" : bodyText;
-            sb.AppendLine("      " + display.Replace("\n", "\n      "));
-        }
-
-        // Form fields (if applicable)
-        try
-        {
-            if (request.HasFormContentType)
-            {
-                var form = await request.ReadFormAsync();
-                if (form.Count > 0)
-                {
-                    sb.AppendLine("      Form:");
-                    foreach (var kv in form)
-                    {
-                        sb.AppendLine($"      {kv.Key}: {Sanitize(kv.Value)}");
-                    }
-                }
-            }
-        }
-        catch
-        {
-            // Ignore form parsing errors
-        }
+        // Request bodies and form fields are intentionally not logged: authentication
+        // endpoints may carry passwords, tokens, or other sensitive user data.
 
         return sb.ToString();
     }
@@ -178,7 +126,7 @@ public class RequestResponseLoggingMiddleware
 
         foreach (var header in context.Response.Headers)
         {
-            sb.AppendLine($"      {header.Key}: {Sanitize(header.Value)}");
+            sb.AppendLine($"      {header.Key}: {IsSensitiveHeader(header.Key) ? "[Redacted]" : Sanitize(header.Value)}");
         }
 
         if (!string.IsNullOrEmpty(responseText))
@@ -202,6 +150,14 @@ public class RequestResponseLoggingMiddleware
     {
         // Keep as-is but allow easy redaction extension in future
         return value.ToString();
+    }
+
+    private static bool IsSensitiveHeader(string key)
+    {
+        return key.Equals("Authorization", StringComparison.OrdinalIgnoreCase)
+            || key.Equals("Cookie", StringComparison.OrdinalIgnoreCase)
+            || key.Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase)
+            || key.Equals("Proxy-Authorization", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsClientIpHeader(string key)
