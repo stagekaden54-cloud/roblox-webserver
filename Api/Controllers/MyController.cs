@@ -1,10 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
-using System.Security.Claims;
 using Users;
-using System;
 using System.Threading.Tasks;
-using Games;
+using Api.Services;
 
 namespace Api.Controllers
 {
@@ -14,18 +12,18 @@ namespace Api.Controllers
     {
         private readonly IConfiguration _config;
         private readonly BalancesRepository _balances = new BalancesRepository();
-        private readonly TokenService _tokenService;
+        private readonly CurrentUserService _currentUserService;
 
-        public MyController(IConfiguration config, TokenService tokenService)
+        public MyController(IConfiguration config, CurrentUserService currentUserService)
         {
             _config = config;
-            _tokenService = tokenService;
+            _currentUserService = currentUserService;
         }
 
         [HttpGet("balance")]
         public async Task<IActionResult> GetBalance()
         {
-            long userId = await GetAuthenticatedUserIdAsync();
+            long userId = await _currentUserService.GetUserIdAsync();
             if (userId <= 0)
                 return StatusCode(403);
 
@@ -40,7 +38,7 @@ namespace Api.Controllers
         [HttpGet("currency/balance")]
         public async Task<IActionResult> GetCurrencyBalance()
         {
-            long userId = await GetAuthenticatedUserIdAsync();
+            long userId = await _currentUserService.GetUserIdAsync();
             if (userId <= 0)
                 return StatusCode(403);
 
@@ -61,25 +59,11 @@ namespace Api.Controllers
         [HttpGet("platform-currency-budget")]
         public async Task<IActionResult> GetPlatformCurrencyBudget()
         {
-            long userId = await GetAuthenticatedUserIdAsync();
+            long userId = await _currentUserService.GetUserIdAsync();
             if (userId <= 0)
                 return StatusCode(403);
 
             return Ok(0);
-        }
-
-        private async Task<long> GetAuthenticatedUserIdAsync()
-        {
-            var claimVal = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (!string.IsNullOrEmpty(claimVal) && long.TryParse(claimVal, out var userId) && userId > 0)
-                return userId;
-
-            var cookie = Request.Cookies[".ROBLOSECURITY"];
-            if (string.IsNullOrWhiteSpace(cookie))
-                return 0;
-
-            var id = await _tokenService.ValidateSessionAsync(cookie);
-            return id ?? 0;
         }
     }
 }
