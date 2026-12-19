@@ -27,7 +27,7 @@ namespace Economy
 
             const string sql = @"SELECT buyer_user_id, asset_id, price, currency
                 FROM asset_sales_log
-                WHERE receipt_id = @receipt OR asset_sales_log_id::text = @receipt
+                WHERE receipt_id = @receipt
                 LIMIT 1";
 
             using var cmd = new NpgsqlCommand(sql, conn);
