@@ -16,7 +16,9 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../Assemblies/Common/Common.csproj" />
+    <Compile Include="../../Api/Services/CurrentUserService.cs" Link="CurrentUserService.cs" />
     <Compile Include="../../Website/Controllers/Client/ArbiterGameServerStatusParser.cs" Link="ArbiterGameServerStatusParser.cs" />
   </ItemGroup>
 </Project>
