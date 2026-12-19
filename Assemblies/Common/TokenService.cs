@@ -21,29 +21,28 @@ namespace Games
 
         public TokenService(IConfiguration configuration)
         {
-            _connectionString = configuration.GetConnectionString("Default") 
+            _connectionString = configuration.GetConnectionString("Default")
                 ?? throw new ArgumentNullException("Database connection string not configured");
             _publicBaseUrl = configuration["PublicBaseUrl"] ?? string.Empty;
-            _ = EnsureSessionsTable();
         }
 
-        private async Task EnsureSessionsTable()
+        /// <summary>
+        /// Initializes the session schema before the application begins accepting requests.
+        /// Startup fails visibly if the database schema cannot be prepared.
+        /// </summary>
+        public async Task InitializeAsync()
         {
-            try
-            {
-                using var conn = new NpgsqlConnection(_connectionString);
-                await conn.OpenAsync();
-                using var cmd = new NpgsqlCommand(@"
-                    CREATE TABLE IF NOT EXISTS sessions (
-                        token       text            primary key,
-                        user_id     bigint          not null,
-                        created_at  timestamptz     not null default now(),
-                        expires_at  timestamptz     not null,
-                        last_ip     inet            null
-                    )", conn);
-                await cmd.ExecuteNonQueryAsync();
-            }
-            catch (Exception ex) { Console.WriteLine($"[ERROR] EnsureSessionsTable: {ex}"); }
+            await using var conn = new NpgsqlConnection(_connectionString);
+            await conn.OpenAsync();
+            await using var cmd = new NpgsqlCommand(@"
+                CREATE TABLE IF NOT EXISTS sessions (
+                    token       text            primary key,
+                    user_id     bigint          not null,
+                    created_at  timestamptz     not null default now(),
+                    expires_at  timestamptz     not null,
+                    last_ip     inet            null
+                )", conn);
+            await cmd.ExecuteNonQueryAsync();
         }
 
         /// <summary>
@@ -103,7 +102,7 @@ namespace Games
             using var cmd = new NpgsqlCommand(@"
                 SELECT user_id FROM sessions 
                 WHERE token = @token 
-                AND (expires_at IS NULL OR expires_at > NOW() AT TIME ZONE 'utc')
+                AND expires_at > NOW()
                 LIMIT 1", conn);
 
             cmd.Parameters.AddWithValue("token", token);
@@ -126,8 +125,8 @@ namespace Games
             if (_lastExtended.TryGetValue(token, out var lastExtend) && lastExtend > DateTime.UtcNow.AddHours(-1))
                 return;
 
-            _lastExtended[token] = DateTime.UtcNow;
             await ExtendSessionAsync(token);
+            _lastExtended[token] = DateTime.UtcNow;
         }
 
         /// <summary>
@@ -140,7 +139,7 @@ namespace Games
 
             using var cmd = new NpgsqlCommand(@"
                 UPDATE sessions 
-                SET expires_at = NOW() AT TIME ZONE 'utc' + INTERVAL '1 year'
+                SET expires_at = NOW() + INTERVAL '1 year'
                 WHERE token = @token", conn);
             
             cmd.Parameters.AddWithValue("token", token);
