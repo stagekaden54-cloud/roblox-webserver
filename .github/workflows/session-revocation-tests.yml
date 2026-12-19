@@ -1,0 +1,58 @@
+name: Session revocation tests
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "Assemblies/Common/**"
+      - "Tests/TokenService.IntegrationTests/**"
+      - ".github/workflows/session-revocation-tests.yml"
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - "Assemblies/Common/**"
+      - "Tests/TokenService.IntegrationTests/**"
+      - ".github/workflows/session-revocation-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  session-revocation:
+    name: Database-backed session revocation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      TEST_DATABASE: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=postgres
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore integration tests
+        run: dotnet restore Tests/TokenService.IntegrationTests/TokenService.IntegrationTests.csproj
+
+      - name: Run session revocation tests
+        run: dotnet test Tests/TokenService.IntegrationTests/TokenService.IntegrationTests.csproj --configuration Release --no-restore --filter FullyQualifiedName~SessionRevocationTests --logger "console;verbosity=normal"
