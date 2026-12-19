@@ -27,20 +27,14 @@ namespace Api.Controllers
 
         private async Task<long> GetAuthenticatedUserIdAsync()
         {
-            Request.Headers.TryGetValue("xbl-authz-actor-10", out var xuidHeader);
-            var xuid = (xuidHeader.ToString() ?? string.Empty).Trim();
-            if (!string.IsNullOrEmpty(xuid))
+            foreach (var cookieName in new[] { ".ROBLOSECURITY", ".PUPPYSECURITY" })
             {
-                var byXuid = await UserQueries.GetUserIdByXuidAsync(ConnStr(), xuid);
-                if (byXuid.HasValue)
-                    return byXuid.Value;
-            }
+                var cookie = Request.Cookies[cookieName];
+                if (string.IsNullOrWhiteSpace(cookie))
+                    continue;
 
-            var cookie = Request.Cookies[".ROBLOSECURITY"];
-            if (!string.IsNullOrEmpty(cookie))
-            {
                 var byCookie = await _tokenService.ValidateSessionAsync(cookie);
-                if (byCookie.HasValue)
+                if (byCookie.HasValue && byCookie.Value > 0)
                     return byCookie.Value;
             }
 
