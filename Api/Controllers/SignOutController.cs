@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System;
 using Microsoft.Extensions.Configuration;
+using Games;
+using System.Threading.Tasks;
 
 namespace Api.Controllers
 {
@@ -11,9 +13,31 @@ namespace Api.Controllers
     {
         // POST /sign-out/v1
         [HttpPost("v1")]
-        public IActionResult SignOutV1([FromServices] IConfiguration config)
+        public async Task<IActionResult> SignOutV1([FromServices] IConfiguration config, [FromServices] TokenService tokenService)
         {
-            // Expire the session cookie
+            // Revoke the server-side session before reporting a successful logout.
+            var sessionToken = Request.Cookies[".ROBLOSECURITY"];
+            if (!string.IsNullOrWhiteSpace(sessionToken))
+            {
+                try
+                {
+                    await tokenService.RevokeSessionAsync(sessionToken);
+                }
+                catch
+                {
+                    // Do not report a successful logout if the server-side session
+                    // could not be invalidated. The browser cookie is still cleared below.
+                    ExpireSessionCookie(config);
+                    return StatusCode(503, new { errors = new[] { new { code = 9, message = "Unable to complete logout. Please try again." } } });
+                }
+            }
+
+            ExpireSessionCookie(config);
+            return Ok();
+        }
+
+        private void ExpireSessionCookie(IConfiguration config)
+        {
             
             var rawCookieDomain = config["Auth:CookieDomain"];
             var normalizedCookieDomain = string.IsNullOrWhiteSpace(rawCookieDomain)
@@ -34,7 +58,6 @@ namespace Api.Controllers
                 }
             );
 
-            return Ok();
         }
     }
 }
