@@ -15,36 +15,42 @@ namespace Api.Controllers
         [HttpPost("v1")]
         public async Task<IActionResult> SignOutV1([FromServices] IConfiguration config, [FromServices] TokenService tokenService)
         {
-            // Revoke the server-side session before reporting a successful logout.
-            var sessionToken = Request.Cookies[".ROBLOSECURITY"];
-            if (!string.IsNullOrWhiteSpace(sessionToken))
+            // CurrentUserService accepts both cookie names, so logout must revoke
+            // every session cookie the API recognizes before reporting success.
+            var sessionCookies = new[] { ".ROBLOSECURITY", ".PUPPYSECURITY" };
+
+            try
             {
-                try
+                foreach (var cookieName in sessionCookies)
                 {
-                    await tokenService.RevokeSessionAsync(sessionToken);
-                }
-                catch
-                {
-                    // Do not report a successful logout if the server-side session
-                    // could not be invalidated. The browser cookie is still cleared below.
-                    ExpireSessionCookie(config);
-                    return StatusCode(503, new { errors = new[] { new { code = 9, message = "Unable to complete logout. Please try again." } } });
+                    var sessionToken = Request.Cookies[cookieName];
+                    if (!string.IsNullOrWhiteSpace(sessionToken))
+                        await tokenService.RevokeSessionAsync(sessionToken);
                 }
             }
+            catch
+            {
+                // Do not report success if any presented session could not be revoked.
+                foreach (var cookieName in sessionCookies)
+                    ExpireSessionCookie(config, cookieName);
 
-            ExpireSessionCookie(config);
+                return StatusCode(503, new { errors = new[] { new { code = 9, message = "Unable to complete logout. Please try again." } } });
+            }
+
+            foreach (var cookieName in sessionCookies)
+                ExpireSessionCookie(config, cookieName);
+
             return Ok();
         }
 
-        private void ExpireSessionCookie(IConfiguration config)
+        private void ExpireSessionCookie(IConfiguration config, string cookieName)
         {
-            
             var rawCookieDomain = config["Auth:CookieDomain"];
             var normalizedCookieDomain = string.IsNullOrWhiteSpace(rawCookieDomain)
                 ? null
                 : "." + rawCookieDomain.Trim().TrimStart('.');
             Response.Cookies.Append(
-                ".ROBLOSECURITY",
+                cookieName,
                 string.Empty,
                 new CookieOptions
                 {
@@ -57,7 +63,6 @@ namespace Api.Controllers
                     Domain = normalizedCookieDomain
                 }
             );
-
         }
     }
 }
