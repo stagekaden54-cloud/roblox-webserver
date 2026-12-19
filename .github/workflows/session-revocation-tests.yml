@@ -5,6 +5,7 @@ on:
     branches: [ "main" ]
     paths:
       - "Api/Services/**"
+      - "Api/Middleware/**"
       - "Api/Controllers/MyController.cs"
       - "Assemblies/Common/**"
       - "Tests/TokenService.IntegrationTests/**"
@@ -13,6 +14,7 @@ on:
     branches: [ "main" ]
     paths:
       - "Api/Services/**"
+      - "Api/Middleware/**"
       - "Api/Controllers/MyController.cs"
       - "Assemblies/Common/**"
       - "Tests/TokenService.IntegrationTests/**"
@@ -58,5 +60,5 @@ jobs:
       - name: Restore integration tests
         run: dotnet restore Tests/TokenService.IntegrationTests/TokenService.IntegrationTests.csproj
 
-      - name: Run session and API identity tests
-        run: dotnet test Tests/TokenService.IntegrationTests/TokenService.IntegrationTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~SessionRevocationTests|FullyQualifiedName~CurrentUserServiceTests" --logger "console;verbosity=normal"
+      - name: Run session, identity, and rate-limit tests
+        run: dotnet test Tests/TokenService.IntegrationTests/TokenService.IntegrationTests.csproj --configuration Release --no-restore --filter "FullyQualifiedName~SessionRevocationTests|FullyQualifiedName~CurrentUserServiceTests|FullyQualifiedName~RateLimitMiddlewareTests" --logger "console;verbosity=normal"
