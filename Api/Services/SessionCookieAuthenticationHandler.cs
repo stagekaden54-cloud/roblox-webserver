@@ -3,7 +3,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
-using Games;
+using GameTokenService = Games.TokenService;
 
 namespace Api.Services;
 
@@ -13,13 +13,13 @@ namespace Api.Services;
 /// </summary>
 public sealed class SessionCookieAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
-    private readonly TokenService _tokenService;
+    private readonly GameTokenService _tokenService;
 
     public SessionCookieAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder,
-        TokenService tokenService)
+        GameTokenService tokenService)
         : base(options, logger, encoder)
     {
         _tokenService = tokenService;
@@ -27,38 +27,37 @@ public sealed class SessionCookieAuthenticationHandler : AuthenticationHandler<A
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        string? token = null;
+        var foundCookie = false;
         foreach (var cookieName in new[] { ".ROBLOSECURITY", ".PUPPYSECURITY" })
         {
-            var candidate = Request.Cookies[cookieName];
-            if (!string.IsNullOrWhiteSpace(candidate))
+            var token = Request.Cookies[cookieName];
+            if (string.IsNullOrWhiteSpace(token))
+                continue;
+
+            foundCookie = true;
+            try
             {
-                token = candidate;
-                break;
+                var userId = await _tokenService.ValidateSessionAsync(token);
+                if (!userId.HasValue || userId.Value <= 0)
+                    continue;
+
+                var claims = new[]
+                {
+                    new Claim(ClaimTypes.NameIdentifier, userId.Value.ToString(CultureInfo.InvariantCulture))
+                };
+                var identity = new ClaimsIdentity(claims, Scheme.Name);
+                var principal = new ClaimsPrincipal(identity);
+                var ticket = new AuthenticationTicket(principal, Scheme.Name);
+                return AuthenticateResult.Success(ticket);
+            }
+            catch
+            {
+                // Try the other supported cookie; no claim is trusted without DB validation.
             }
         }
 
-        if (string.IsNullOrWhiteSpace(token))
-            return AuthenticateResult.NoResult();
-
-        try
-        {
-            var userId = await _tokenService.ValidateSessionAsync(token);
-            if (!userId.HasValue || userId.Value <= 0)
-                return AuthenticateResult.Fail("Invalid or revoked session cookie.");
-
-            var claims = new[]
-            {
-                new Claim(ClaimTypes.NameIdentifier, userId.Value.ToString(CultureInfo.InvariantCulture))
-            };
-            var identity = new ClaimsIdentity(claims, Scheme.Name);
-            var principal = new ClaimsPrincipal(identity);
-            var ticket = new AuthenticationTicket(principal, Scheme.Name);
-            return AuthenticateResult.Success(ticket);
-        }
-        catch
-        {
-            return AuthenticateResult.Fail("Session validation failed.");
-        }
+        return foundCookie
+            ? AuthenticateResult.Fail("No valid database-backed session cookie was supplied.")
+            : AuthenticateResult.NoResult();
     }
 }
