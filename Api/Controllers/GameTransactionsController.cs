@@ -28,25 +28,11 @@ namespace Api.Controllers
         /// Called by MarketplaceService when player joins or after purchase
         /// </summary>
         [HttpGet("getpendingtransactions")]
-        public async Task<IActionResult> GetPendingTransactions([FromQuery] long PlaceId, [FromQuery] long PlayerId)
+        public IActionResult GetPendingTransactions([FromQuery] long PlaceId, [FromQuery] long PlayerId)
         {
-            try
-            {
-                if (PlaceId <= 0 || PlayerId <= 0)
-                {
-                    return BadRequest(new { error = "Invalid place ID or player ID" });
-                }
-
-                var connectionString = DatabaseUtilities.GetConnectionString(_configuration);
-                var pendingTransactions = new List<object>();
-
-
-                return Ok(pendingTransactions);
-            }
-            catch (Exception ex)
-            {
-                return Ok(new List<object>());
-            }
+            // This endpoint currently has no persistent transaction store. Do not
+            // report an empty successful result as if pending receipts were checked.
+            return StatusCode(503, new { error = "Game transaction storage is not configured" });
         }
 
         /// <summary>
@@ -56,34 +42,9 @@ namespace Api.Controllers
         /// </summary>
         [HttpPost("settransactionstatuscomplete")]
         [Consumes("application/x-www-form-urlencoded", "multipart/form-data", "application/json")]
-        public async Task<IActionResult> SetTransactionStatusComplete()
+        public IActionResult SetTransactionStatusComplete()
         {
-            try
-            {
-                string receipt = null;
-
-                if (Request.HasFormContentType)
-                {
-                    receipt = Request.Form["receipt"].FirstOrDefault();
-                }
-                else
-                {
-                    receipt = Request.Query["receipt"].FirstOrDefault();
-                }
-
-                if (string.IsNullOrEmpty(receipt))
-                {
-                    return BadRequest(new { error = "Receipt parameter is required" });
-                }
-
-                var connectionString = DatabaseUtilities.GetConnectionString(_configuration);
-
-                return Ok(new { success = true, receipt = receipt });
-            }
-            catch (Exception ex)
-            {
-                return Ok(new { success = true, warning = ex.Message });
-            }
+            return StatusCode(503, new { success = false, error = "Game transaction persistence is not implemented" });
         }
 
         /// <summary>
@@ -91,38 +52,14 @@ namespace Api.Controllers
         /// Creates a new game transaction record (for testing/internal use)
         /// </summary>
         [HttpPost("createtransaction")]
-        public async Task<IActionResult> CreateTransaction(
+        public IActionResult CreateTransaction(
             [FromForm] long playerId,
             [FromForm] long placeId,
             [FromForm] long productId,
             [FromForm] int priceInRobux,
             [FromForm] int priceInTix)
         {
-            try
-            {
-                if (playerId <= 0 || placeId <= 0 || productId <= 0)
-                {
-                    return BadRequest(new { error = "Invalid player, place, or product ID" });
-                }
-
-                var connectionString = DatabaseUtilities.GetConnectionString(_configuration);
-                var receiptId = Guid.NewGuid().ToString("N");
-
-
-                return Ok(new
-                {
-                    success = true,
-                    receipt = receiptId,
-                    playerId = playerId,
-                    placeId = placeId,
-                    productId = productId,
-                    status = "pending"
-                });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new { error = ex.Message });
-            }
+            return StatusCode(503, new { success = false, error = "Game transaction persistence is not implemented" });
         }
 
         /// <summary>
@@ -130,28 +67,10 @@ namespace Api.Controllers
         /// Check if a transaction exists and its status
         /// </summary>
         [HttpGet("hastransaction")]
-        public async Task<IActionResult> HasTransaction([FromQuery] string receipt)
+        public IActionResult HasTransaction([FromQuery] string receipt)
         {
-            try
-            {
-                if (string.IsNullOrEmpty(receipt))
-                {
-                    return BadRequest(new { error = "Receipt parameter is required" });
-                }
-
-                var connectionString = DatabaseUtilities.GetConnectionString(_configuration);
-
-                return Ok(new
-                {
-                    exists = false,
-                    receipt = receipt,
-                    isComplete = false
-                });
-            }
-            catch (Exception ex)
-            {
-                return Ok(new { exists = false, error = ex.Message });
-            }
+            return StatusCode(503, new { exists = false, error = "Game transaction persistence is not implemented" });
         }
+
     }
 }
