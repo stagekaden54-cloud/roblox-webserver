@@ -119,13 +119,19 @@ namespace Api.Controllers
         [HttpPost("enable")]
         public IActionResult EnableBadge([FromQuery] long badgeId)
         {
-            return Ok(new { success = true });
+            if (badgeId <= 0)
+                return BadRequest(new { success = false, error = "Invalid badge ID" });
+
+            return StatusCode(503, new { success = false, error = "Badge state management is not implemented" });
         }
 
         [HttpPost("disable")]
         public IActionResult DisableBadge([FromQuery] long badgeId)
         {
-            return Ok(new { success = true });
+            if (badgeId <= 0)
+                return BadRequest(new { success = false, error = "Invalid badge ID" });
+
+            return StatusCode(503, new { success = false, error = "Badge state management is not implemented" });
         }
     }
 }
