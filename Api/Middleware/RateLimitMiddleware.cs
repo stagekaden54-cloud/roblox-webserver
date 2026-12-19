@@ -65,16 +65,10 @@ public class RateLimitMiddleware
 
     private static string? GetClientIp(HttpContext context)
     {
-        var headers = context.Request.Headers;
-        if (headers.TryGetValue("X-Forwarded-For", out var xfFor) && !string.IsNullOrEmpty(xfFor))
-            return xfFor.ToString().Split(',')[0].Trim();
-        if (headers.TryGetValue("X-Real-IP", out var xReal) && !string.IsNullOrEmpty(xReal))
-            return xReal.ToString();
-        if (headers.TryGetValue("CF-Connecting-IP", out var cfIp) && !string.IsNullOrEmpty(cfIp))
-            return cfIp.ToString();
-        if (headers.TryGetValue("True-Client-IP", out var tcIp) && !string.IsNullOrEmpty(tcIp))
-            return tcIp.ToString();
-
+        // Use the connection address only. UseForwardedHeaders runs before this
+        // middleware and updates RemoteIpAddress only for configured trusted proxies.
+        // Reading forwarding headers directly here would let clients spoof IPs and
+        // evade per-client rate limits.
         return context.Connection.RemoteIpAddress?.ToString();
     }
 }
