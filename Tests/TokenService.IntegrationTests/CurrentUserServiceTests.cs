@@ -22,6 +22,7 @@ public sealed class CurrentUserServiceTests : IAsyncLifetime
     private GameTokenService _tokenService = null!;
     private CurrentUserService _currentUserService = null!;
     private DefaultHttpContext _httpContext = null!;
+    private IHttpContextAccessor _httpContextAccessor = null!;
 
     public async Task InitializeAsync()
     {
@@ -57,10 +58,10 @@ public sealed class CurrentUserServiceTests : IAsyncLifetime
             .Build();
 
         _tokenService = new GameTokenService(configuration);
-        var accessor = new HttpContextAccessor();
+        _httpContextAccessor = new HttpContextAccessor();
         _httpContext = new DefaultHttpContext();
-        accessor.HttpContext = _httpContext;
-        _currentUserService = new CurrentUserService(accessor, _tokenService);
+        _httpContextAccessor.HttpContext = _httpContext;
+        _currentUserService = new CurrentUserService(_httpContextAccessor, _tokenService);
     }
 
     public async Task DisposeAsync()
@@ -71,9 +72,18 @@ public sealed class CurrentUserServiceTests : IAsyncLifetime
         await dropSchema.ExecuteNonQueryAsync();
     }
 
+    private void AttachHttpContext()
+    {
+        // HttpContextAccessor uses AsyncLocal; assign the context inside each
+        // test's execution context rather than relying on async fixture setup.
+        _httpContextAccessor.HttpContext = _httpContext;
+        Assert.Same(_httpContext, _httpContextAccessor.HttpContext);
+    }
+
     [Fact]
     public async Task NameIdentifierClaimWithoutSessionCookie_IsNotAuthenticated()
     {
+        AttachHttpContext();
         _httpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
             new[] { new Claim(ClaimTypes.NameIdentifier, "42") }, "unvalidated-test"));
 
@@ -83,6 +93,7 @@ public sealed class CurrentUserServiceTests : IAsyncLifetime
     [Fact]
     public async Task ValidRoblosecurityCookie_ResolvesDatabaseSession()
     {
+        AttachHttpContext();
         var token = await _tokenService.CreateSessionAsync(42);
         Assert.Equal(42L, await _tokenService.ValidateSessionAsync(token));
         _httpContext.Request.Headers["Cookie"] = $".ROBLOSECURITY={token}";
@@ -95,6 +106,7 @@ public sealed class CurrentUserServiceTests : IAsyncLifetime
     [Fact]
     public async Task ValidPuppysecurityCookie_ResolvesDatabaseSession()
     {
+        AttachHttpContext();
         var token = await _tokenService.CreateSessionAsync(43);
         Assert.Equal(43L, await _tokenService.ValidateSessionAsync(token));
         _httpContext.Request.Headers["Cookie"] = $".PUPPYSECURITY={token}";
@@ -107,6 +119,7 @@ public sealed class CurrentUserServiceTests : IAsyncLifetime
     [Fact]
     public async Task RevokedCookie_IsNotAuthenticated()
     {
+        AttachHttpContext();
         var token = await _tokenService.CreateSessionAsync(44);
         await _tokenService.RevokeSessionAsync(token);
         _httpContext.Request.Headers.Cookie = $".ROBLOSECURITY={token}";
