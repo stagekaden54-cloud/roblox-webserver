@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Games;
 using Microsoft.AspNetCore.Http;
 
@@ -21,24 +20,18 @@ public class CurrentUserService
         if (httpContext == null)
             return 0;
 
-        var claimVal = httpContext.User.FindFirst(ClaimTypes.NameIdentifier);
-        if (claimVal != null && !string.IsNullOrEmpty(claimVal.Value) && long.TryParse(claimVal.Value, out var userId))
-            return userId;
-
-        var cookie = httpContext.Request.Cookies[".ROBLOSECURITY"];
-        if (!string.IsNullOrWhiteSpace(cookie))
+        // Session identity must come from a live database-backed cookie.
+        // Do not trust a NameIdentifier claim here: this API does not configure
+        // an authentication handler that validates such claims against sessions.
+        foreach (var cookieName in new[] { ".ROBLOSECURITY", ".PUPPYSECURITY" })
         {
-            var id = await _tokenService.ValidateSessionAsync(cookie);
-            if (id.HasValue && id.Value > 0)
-                return id.Value;
-        }
+            var cookie = httpContext.Request.Cookies[cookieName];
+            if (string.IsNullOrWhiteSpace(cookie))
+                continue;
 
-        cookie = httpContext.Request.Cookies[".PUPPYSECURITY"];
-        if (!string.IsNullOrWhiteSpace(cookie))
-        {
-            var id = await _tokenService.ValidateSessionAsync(cookie);
-            if (id.HasValue && id.Value > 0)
-                return id.Value;
+            var userId = await _tokenService.ValidateSessionAsync(cookie);
+            if (userId.HasValue && userId.Value > 0)
+                return userId.Value;
         }
 
         return 0;
