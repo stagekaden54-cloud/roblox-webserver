@@ -48,13 +48,8 @@ builder.Services.AddCors(options =>
 });
 builder.Services.AddHttpLogging(o =>
 {
-    o.LoggingFields = HttpLoggingFields.RequestPropertiesAndHeaders | HttpLoggingFields.ResponsePropertiesAndHeaders | HttpLoggingFields.RequestBody | HttpLoggingFields.ResponseBody;
-    o.RequestBodyLogLimit = 1048576;
-    o.ResponseBodyLogLimit = 1048576;
-    o.MediaTypeOptions.AddText("application/json");
-    o.MediaTypeOptions.AddText("text/plain");
-    o.MediaTypeOptions.AddText("application/x-www-form-urlencoded");
-    o.MediaTypeOptions.AddText("text/*");
+    // Never capture bodies: authentication payloads can contain passwords and session data.
+    o.LoggingFields = HttpLoggingFields.RequestPropertiesAndHeaders | HttpLoggingFields.ResponsePropertiesAndHeaders;
 });
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
@@ -88,7 +83,10 @@ builder.Services.AddScoped<CurrentUserService>();
 builder.Services.AddScoped<Games.GamePresenceService>();
 
 var app = builder.Build();
- 
+
+// Prepare the database-backed session schema before accepting requests.
+await app.Services.GetRequiredService<Games.TokenService>().InitializeAsync();
+
  
 if (app.Environment.IsDevelopment())
 
