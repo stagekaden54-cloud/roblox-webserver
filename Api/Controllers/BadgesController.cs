@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using System;
 using System.Threading.Tasks;
+using System.Security.Cryptography;
+using System.Text;
 using Assets;
 
 namespace Api.Controllers
@@ -22,6 +24,19 @@ namespace Api.Controllers
         [HttpPost("award")]
         public async Task<IActionResult> AwardBadge([FromQuery] long badgeId, [FromQuery] long userId)
         {
+            // This write endpoint is for trusted game servers, not arbitrary clients.
+            // Configure InternalApi:BadgeAwardKey as a deployment secret.
+            var configuredKey = _configuration["InternalApi:BadgeAwardKey"];
+            var suppliedKey = Request.Headers["X-Game-Server-Key"].ToString();
+            if (string.IsNullOrWhiteSpace(configuredKey))
+                return StatusCode(503, new { error = "Badge awarding is not configured for trusted game servers" });
+
+            var expectedBytes = Encoding.UTF8.GetBytes(configuredKey);
+            var suppliedBytes = Encoding.UTF8.GetBytes(suppliedKey);
+            if (suppliedBytes.Length != expectedBytes.Length ||
+                !CryptographicOperations.FixedTimeEquals(suppliedBytes, expectedBytes))
+                return Unauthorized();
+
             if (badgeId <= 0 || userId <= 0)
                 return Content("0", "text/plain");
 
