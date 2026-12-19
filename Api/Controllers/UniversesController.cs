@@ -156,6 +156,17 @@ namespace Api.Controllers
 
             try
             {
+                var currentUserId = await _currentUserService.GetUserIdAsync();
+                if (currentUserId <= 0)
+                    return Unauthorized(new { error = "Not authenticated" });
+
+                var connectionString = DatabaseUtilities.GetConnectionString(_configuration);
+                var universe = await GamesRepository.GetUniverseAsync(connectionString, universeId);
+                if (universe == null)
+                    return NotFound(new { error = "Universe not found" });
+                if (universe.CreatorUserId != currentUserId)
+                    return Forbid();
+
                 var arbiterHost = _configuration["Arbiter:Host"] ?? "localhost";
                 var arbiterPort = _configuration["Arbiter:Port"] ?? "5000";
                 var arbiterUrl = $"http://{arbiterHost}:{arbiterPort}";
@@ -297,13 +308,14 @@ namespace Api.Controllers
                     return NotFound(new { error = "Universe not found" });
                 }
 
+                var currentUserId = await _currentUserService.GetUserIdAsync();
                 return Ok(new
                 {
                     Name = universe.Name,
                     Description = "",
                     RootPlace = universe.RootPlaceId,
                     StudioAccessToApisAllowed = universe.Studio_Access_To_APIs,
-                    CurrentUserHasEditPermissions = true,
+                    CurrentUserHasEditPermissions = currentUserId > 0 && universe.CreatorUserId == currentUserId,
                     UniverseAvatarType = 1
                 });
             }
@@ -318,6 +330,10 @@ namespace Api.Controllers
             [FromQuery] long universeId,
             [FromBody] CreateAliasV2Request body)
         {
+            var currentUserId = await _currentUserService.GetUserIdAsync();
+            if (currentUserId <= 0)
+                return Unauthorized(new { Success = false, Message = "Not authenticated" });
+
             if (universeId <= 0)
             {
                 return BadRequest(new { Success = false, Message = "Invalid universe ID" });
@@ -337,6 +353,8 @@ namespace Api.Controllers
                 {
                     return NotFound(new { Success = false, Message = "Universe not found" });
                 }
+                if (universe.CreatorUserId != currentUserId)
+                    return Forbid();
 
                 var aliasJson = JsonSerializer.Serialize(new
                 {
