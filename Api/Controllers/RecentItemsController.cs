@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using System.Collections.Generic;
-using System.Security.Claims;
 using System.Threading.Tasks;
+using Api.Services;
 
 namespace Api.Controllers
 {
@@ -12,12 +12,9 @@ namespace Api.Controllers
     public class RecentItemsController : ControllerBase
     {
         [HttpGet("{type}/list")]
-        public async Task<IActionResult> GetRecentItems(string type, [FromServices] IConfiguration config)
+        public async Task<IActionResult> GetRecentItems(string type, [FromServices] IConfiguration config, [FromServices] CurrentUserService currentUserService)
         {
-            long userId = 0;
-            var claimVal = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (!string.IsNullOrEmpty(claimVal))
-                long.TryParse(claimVal, out userId);
+            var userId = await currentUserService.GetUserIdAsync();
 
             if (userId <= 0)
             {
