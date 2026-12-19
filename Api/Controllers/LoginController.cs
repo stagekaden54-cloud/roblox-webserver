@@ -119,8 +119,8 @@ namespace Api.Controllers
             {
                 Response.Cookies.Append(name, value, new CookieOptions
                 {
-                    HttpOnly = false,
-                    Secure = false,
+                    HttpOnly = true,
+                    Secure = true,
                     SameSite = SameSiteMode.Lax,
                     Expires = expires,
                     Path = "/",
@@ -235,8 +235,8 @@ namespace Api.Controllers
             {
                 Response.Cookies.Append(name, value, new CookieOptions
                 {
-                    HttpOnly = false,
-                    Secure = false,
+                    HttpOnly = true,
+                    Secure = true,
                     SameSite = SameSiteMode.Lax,
                     Expires = expires,
                     Path = "/",
