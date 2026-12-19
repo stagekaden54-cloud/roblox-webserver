@@ -26,7 +26,7 @@ namespace Api.Controllers
 
         [HttpPost("v1")]
         [Consumes("application/json", "application/x-www-form-urlencoded", "multipart/form-data", "text/plain")]
-        public async Task<IActionResult> LoginV1([FromServices] IConfiguration config, [FromServices] TokenService tokenService)
+        public async Task<IActionResult> LoginV1([FromServices] IConfiguration config, [FromServices] TokenService tokenService, [FromServices] ILogger<LoginController> logger)
         {
             var username = string.Empty;
             var password = string.Empty;
@@ -88,7 +88,8 @@ namespace Api.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { errors = new[] { new { code = 7, message = "Login failed" } }, detail = ex.Message });
+                logger.LogError(ex, "Database error while processing a login request.");
+                return StatusCode(500, new { errors = new[] { new { code = 7, message = "Login failed" } } });
             }
 
             if (userId <= 0 || string.IsNullOrEmpty(storedPassword) || !PasswordHasher.VerifyPassword(password, storedPassword))
@@ -104,7 +105,8 @@ namespace Api.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { errors = new[] { new { code = 8, message = "Session create failed" } }, detail = ex.Message });
+                logger.LogError(ex, "Failed to create a session after successful credential verification.");
+                return StatusCode(500, new { errors = new[] { new { code = 8, message = "Unable to create a session" } } });
             }
             var expires = DateTimeOffset.UtcNow.AddYears(1);
             var rawDomain = config["Auth:CookieDomain"];
@@ -131,7 +133,7 @@ namespace Api.Controllers
 
         [HttpPost("/v2/login")]
         [Consumes("application/json", "application/x-www-form-urlencoded")]
-        public async Task<IActionResult> LoginV2([FromServices] IConfiguration config, [FromServices] TokenService tokenService)
+        public async Task<IActionResult> LoginV2([FromServices] IConfiguration config, [FromServices] TokenService tokenService, [FromServices] ILogger<LoginController> logger)
         {
             string username = null;
             string password = null;
@@ -205,7 +207,8 @@ namespace Api.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { errors = new[] { new { code = 7, message = "Login failed" } }, detail = ex.Message });
+                logger.LogError(ex, "Database error while processing a login request.");
+                return StatusCode(500, new { errors = new[] { new { code = 7, message = "Login failed" } } });
             }
 
             if (userId <= 0 || string.IsNullOrEmpty(storedPassword) || !PasswordHasher.VerifyPassword(password, storedPassword))
@@ -219,7 +222,8 @@ namespace Api.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { errors = new[] { new { code = 8, message = "Session create failed" } }, detail = ex.Message });
+                logger.LogError(ex, "Failed to create a session after successful credential verification.");
+                return StatusCode(500, new { errors = new[] { new { code = 8, message = "Unable to create a session" } } });
             }
 
             var expires = DateTimeOffset.UtcNow.AddDays(14);
