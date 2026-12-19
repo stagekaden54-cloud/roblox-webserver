@@ -24,26 +24,18 @@ namespace Api.Controllers
 
         private string ConnStr() => _config.GetConnectionString("Default") ?? string.Empty;
 
-        private string GetXuid()
-        {
-            Request.Headers.TryGetValue("xbl-authz-actor-10", out var xuid);
-            return (xuid.ToString() ?? string.Empty).Trim();
-        }
-
+        // A client-supplied XUID header is not proof of Xbox identity. Until a
+        // signed Xbox token validator is integrated, accept only live DB sessions.
         private async Task<(long UserId, string Xuid)> ResolveIdentityAsync()
         {
-            var xuid = GetXuid();
-            if (!string.IsNullOrEmpty(xuid))
+            foreach (var cookieName in new[] { ".ROBLOSECURITY", ".PUPPYSECURITY" })
             {
-                var byXuid = await UserQueries.GetUserIdByXuidAsync(ConnStr(), xuid);
-                return (byXuid ?? 0, xuid);
-            }
+                var cookie = Request.Cookies[cookieName];
+                if (string.IsNullOrWhiteSpace(cookie))
+                    continue;
 
-            var cookie = Request.Cookies[".ROBLOSECURITY"];
-            if (!string.IsNullOrEmpty(cookie))
-            {
                 var byCookie = await _tokenService.ValidateSessionAsync(cookie);
-                if (byCookie.HasValue)
+                if (byCookie.HasValue && byCookie.Value > 0)
                     return (byCookie.Value, string.Empty);
             }
 
@@ -57,8 +49,8 @@ namespace Api.Controllers
 
             Response.Cookies.Append(".ROBLOSECURITY", token, new Microsoft.AspNetCore.Http.CookieOptions
             {
-                HttpOnly = false,
-                Secure = false,
+                HttpOnly = true,
+                Secure = true,
                 SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Lax,
                 Expires = DateTimeOffset.UtcNow.AddYears(1),
                 Path = "/",
@@ -123,15 +115,10 @@ namespace Api.Controllers
         {
             var (userId, xuid) = await ResolveIdentityAsync();
 
-            if (userId <= 0 && !string.IsNullOrEmpty(xuid))
-            {
-                var created = await UserQueries.GetOrCreateXboxAccountAsync(ConnStr(), xuid);
-                userId = created.UserId;
-            }
+            if (userId <= 0)
+                return Unauthorized(new { error = "A valid account session is required. Xbox identity-token verification is not yet available." });
 
-            if (userId > 0)
-                await IssueSessionAsync(userId);
-
+            await IssueSessionAsync(userId);
             return Ok(new { status = "ok" });
         }
 
@@ -200,15 +187,10 @@ namespace Api.Controllers
         {
             var (userId, xuid) = await ResolveIdentityAsync();
 
-            if (!string.IsNullOrEmpty(xuid))
-            {
-                await UserQueries.UnlinkXuidAsync(ConnStr(), xuid);
-            }
-            else if (userId > 0)
-            {
-                await UserQueries.UnlinkXboxForUserAsync(ConnStr(), userId);
-            }
+            if (userId <= 0)
+                return Unauthorized();
 
+            await UserQueries.UnlinkXboxForUserAsync(ConnStr(), userId);
             return Ok();
         }
 
@@ -225,12 +207,6 @@ namespace Api.Controllers
 
             var connStr = ConnStr();
             var (userId, xuid) = await ResolveIdentityAsync();
-
-            if (userId <= 0 && !string.IsNullOrEmpty(xuid))
-            {
-                var created = await UserQueries.GetOrCreateXboxAccountAsync(connStr, xuid);
-                userId = created.UserId;
-            }
 
             if (userId <= 0)
                 return ClientError(401, "UsernamePasswordNotSet");
