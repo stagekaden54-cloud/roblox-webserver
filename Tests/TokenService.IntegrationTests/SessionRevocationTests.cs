@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Games;
+using GameTokenService = Games.TokenService;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Xunit;
@@ -16,7 +16,7 @@ public sealed class SessionRevocationTests : IAsyncLifetime
 
     private readonly string _schema = "session_tests_" + Guid.NewGuid().ToString("N");
     private string _testConnectionString = string.Empty;
-    private TokenService _service = null!;
+    private GameTokenService _service = null!;
 
     public async Task InitializeAsync()
     {
@@ -55,7 +55,7 @@ public sealed class SessionRevocationTests : IAsyncLifetime
             })
             .Build();
 
-        _service = new TokenService(configuration);
+        _service = new GameTokenService(configuration);
     }
 
     public async Task DisposeAsync()
