@@ -1,4 +1,5 @@
  using Microsoft.AspNetCore.HttpLogging;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RequestDecompression;
@@ -13,6 +14,9 @@ var builder = WebApplication.CreateBuilder(args);
 Common.HttpClientDefaults.Initialize(builder.Configuration);
 
 // Add services to the container.
+
+builder.Services.AddAuthentication("SessionCookie")
+    .AddScheme<AuthenticationSchemeOptions, SessionCookieAuthenticationHandler>("SessionCookie", _ => { });
 
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
@@ -134,6 +138,7 @@ app.UseRouting();
 
 
 app.UseCors("AuthCors");
+app.UseAuthentication();
 app.UseAuthorization();
 app.UseRequestDecompression();
 app.Use(async (context, next) =>
