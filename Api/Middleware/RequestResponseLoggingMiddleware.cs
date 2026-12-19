@@ -129,17 +129,7 @@ public class RequestResponseLoggingMiddleware
             sb.AppendLine($"      {header.Key}: {IsSensitiveHeader(header.Key) ? "[Redacted]" : Sanitize(header.Value)}");
         }
 
-        if (!string.IsNullOrEmpty(responseText))
-        {
-            var body = responseText.Length > 300 ? responseText.Substring(0, 300) + "... [truncated]" : responseText;
-            sb.AppendLine("      Body:");
-            sb.AppendLine("      " + body.Replace("\n", "\n      "));
-        }
-        else
-        {
-            sb.AppendLine("      Body:");
-            sb.AppendLine("      (empty)");
-        }
+        // Response bodies are intentionally omitted to avoid logging session or account data.
 
         sb.AppendLine($"      Duration: {elapsed.TotalMilliseconds:n0} ms");
 
