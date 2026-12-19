@@ -38,11 +38,7 @@ namespace Api.Controllers
                 password = FirstNonEmpty(f["password"], f["Password"], f["login-password"], f["LoginPassword"]);
             }
 
-            if (string.IsNullOrWhiteSpace(username))
-                username = FirstNonEmpty(Request.Query["username"], Request.Query["UserName"]);
-            if (string.IsNullOrWhiteSpace(password))
-                password = FirstNonEmpty(Request.Query["password"], Request.Query["Password"]);
-
+            // Credentials must be supplied in the POST body, never in query parameters.
             if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             {
                 // Try JSON
