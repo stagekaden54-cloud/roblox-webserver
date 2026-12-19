@@ -34,7 +34,7 @@ namespace Games
         {
             await using var conn = new NpgsqlConnection(_connectionString);
             await conn.OpenAsync();
-            await using var cmd = new NpgsqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 CREATE TABLE IF NOT EXISTS sessions (
                     token       text            primary key,
                     user_id     bigint          not null,
