@@ -18,6 +18,9 @@
     "MaxSignupsPerWindow": 10,
     "WindowSeconds": 86400
   },
+  "ForwardedHeaders": {
+    "KnownProxies": []
+  },
   "ConnectionStrings": {
     "Default": "Host=localhost;Port=5432;Database=freblx;Username=postgres;Password=root;Maximum Pool Size=25"
   }
