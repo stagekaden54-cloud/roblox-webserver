@@ -14,20 +14,23 @@ namespace Api.Controllers
         public IActionResult SignOutV1([FromServices] IConfiguration config)
         {
             // Expire the session cookie
-            var isHttps = Request.IsHttps;
-            var cookieDomain = config["Auth:CookieDomain"]; // e.g. .example.com
+            
+            var rawCookieDomain = config["Auth:CookieDomain"];
+            var normalizedCookieDomain = string.IsNullOrWhiteSpace(rawCookieDomain)
+                ? null
+                : "." + rawCookieDomain.Trim().TrimStart('.');
             Response.Cookies.Append(
                 ".ROBLOSECURITY",
                 string.Empty,
                 new CookieOptions
                 {
                     HttpOnly = true,
-                    Secure = isHttps,
-                    SameSite = SameSiteMode.Unspecified,
+                    Secure = true,
+                    SameSite = SameSiteMode.Lax,
                     Expires = DateTimeOffset.UnixEpoch,
                     MaxAge = TimeSpan.Zero,
                     Path = "/",
-                    Domain = string.IsNullOrWhiteSpace(cookieDomain) ? null : cookieDomain
+                    Domain = normalizedCookieDomain
                 }
             );
 
