@@ -1,4 +1,4 @@
-using Games;
+using GameTokenService = Games.TokenService;
 using Microsoft.AspNetCore.Http;
 
 namespace Api.Services;
@@ -6,9 +6,9 @@ namespace Api.Services;
 public class CurrentUserService
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
-    private readonly TokenService _tokenService;
+    private readonly GameTokenService _tokenService;
 
-    public CurrentUserService(IHttpContextAccessor httpContextAccessor, TokenService tokenService)
+    public CurrentUserService(IHttpContextAccessor httpContextAccessor, GameTokenService tokenService)
     {
         _httpContextAccessor = httpContextAccessor;
         _tokenService = tokenService;
