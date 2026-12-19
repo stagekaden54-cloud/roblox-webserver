@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
@@ -59,10 +61,13 @@ namespace Api.Controllers
         {
             try
             {
-                var accessKeyHeader = Request.Headers["Accesskey"].FirstOrDefault();
+                var accessKeyHeader = Request.Headers["Accesskey"].FirstOrDefault() ?? string.Empty;
                 var expectedKey = _configuration["Arbiter:AccessKey"];
+                var suppliedBytes = Encoding.UTF8.GetBytes(accessKeyHeader);
+                var expectedBytes = Encoding.UTF8.GetBytes(expectedKey ?? string.Empty);
                 if (string.IsNullOrWhiteSpace(expectedKey) ||
-                    !string.Equals(accessKeyHeader, expectedKey, StringComparison.Ordinal))
+                    suppliedBytes.Length != expectedBytes.Length ||
+                    !CryptographicOperations.FixedTimeEquals(suppliedBytes, expectedBytes))
                 {
                     return Unauthorized(new { success = false, message = "Unauthorized" });
                 }
