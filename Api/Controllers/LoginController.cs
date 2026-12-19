@@ -113,7 +113,7 @@ namespace Api.Controllers
             var expires = DateTimeOffset.UtcNow.AddYears(1);
             var rawDomain = config["Auth:CookieDomain"];
             var cookieDomain = string.IsNullOrWhiteSpace(rawDomain) ? null
-                : rawDomain.StartsWith(".") ? rawDomain : "." + rawDomain;
+                : "." + rawDomain.Trim().TrimStart('.');
 
             void SetLoginCookie(string name, string value)
             {
