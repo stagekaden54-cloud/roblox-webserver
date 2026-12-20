@@ -96,4 +96,69 @@ public sealed class SessionRevocationTests : IAsyncLifetime
     {
         await _service.RevokeSessionAsync("session-token-that-does-not-exist");
     }
+
+    [Fact]
+    public async Task ExpiredSession_IsRejected()
+    {
+        var token = await _service.CreateSessionAsync(42);
+
+        await using (var conn = new NpgsqlConnection(_testConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var expire = new NpgsqlCommand(
+                "UPDATE sessions SET expires_at = NOW() - INTERVAL '1 second' WHERE token = @token", conn);
+            expire.Parameters.AddWithValue("token", token);
+            await expire.ExecuteNonQueryAsync();
+        }
+
+        Assert.Null(await _service.ValidateSessionAsync(token));
+    }
+
+    [Fact]
+    public async Task ValidSession_ExtendsExpirationAfterValidation()
+    {
+        var token = await _service.CreateSessionAsync(42);
+
+        await using (var conn = new NpgsqlConnection(_testConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var shorten = new NpgsqlCommand(
+                "UPDATE sessions SET expires_at = NOW() + INTERVAL '5 minutes' WHERE token = @token", conn);
+            shorten.Parameters.AddWithValue("token", token);
+            await shorten.ExecuteNonQueryAsync();
+        }
+
+        Assert.Equal(42L, await _service.ValidateSessionAsync(token));
+
+        await using (var conn = new NpgsqlConnection(_testConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var readExpiration = new NpgsqlCommand(
+                "SELECT expires_at > NOW() + INTERVAL '300 days' FROM sessions WHERE token = @token", conn);
+            readExpiration.Parameters.AddWithValue("token", token);
+            Assert.True((bool)(await readExpiration.ExecuteScalarAsync())!);
+        }
+    }
+
+    [Fact]
+    public async Task InitializeAsync_CreatesMissingSessionsTableAndIsIdempotent()
+    {
+        await using (var conn = new NpgsqlConnection(_testConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var drop = new NpgsqlCommand("DROP TABLE sessions", conn);
+            await drop.ExecuteNonQueryAsync();
+        }
+
+        await _service.InitializeAsync();
+        await _service.InitializeAsync();
+
+        await using (var conn = new NpgsqlConnection(_testConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var check = new NpgsqlCommand(
+                "SELECT to_regclass('sessions') IS NOT NULL", conn);
+            Assert.True((bool)(await check.ExecuteScalarAsync())!);
+        }
+    }
 }
