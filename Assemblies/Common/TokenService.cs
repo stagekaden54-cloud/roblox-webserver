@@ -34,15 +34,48 @@ namespace Games
         {
             await using var conn = new NpgsqlConnection(_connectionString);
             await conn.OpenAsync();
-            using var cmd = new NpgsqlCommand(@"
+            await using var transaction = await conn.BeginTransactionAsync();
+
+            using (var lockCommand = new NpgsqlCommand("SELECT pg_advisory_xact_lock(731946201)", conn, transaction))
+                await lockCommand.ExecuteNonQueryAsync();
+
+            using (var createCommand = new NpgsqlCommand(@"
                 CREATE TABLE IF NOT EXISTS sessions (
                     token       text            primary key,
+                    token_hash  text            null,
                     user_id     bigint          not null,
                     created_at  timestamptz     not null default now(),
                     expires_at  timestamptz     not null,
                     last_ip     inet            null
-                )", conn);
-            await cmd.ExecuteNonQueryAsync();
+                );
+                ALTER TABLE sessions ADD COLUMN IF NOT EXISTS token_hash text NULL;", conn, transaction))
+                await createCommand.ExecuteNonQueryAsync();
+
+            var legacyTokens = new System.Collections.Generic.List<string>();
+            using (var selectCommand = new NpgsqlCommand(
+                "SELECT token FROM sessions WHERE token_hash IS NULL", conn, transaction))
+            using (var reader = await selectCommand.ExecuteReaderAsync())
+                while (await reader.ReadAsync())
+                    legacyTokens.Add(reader.GetString(0));
+
+            foreach (var legacyToken in legacyTokens)
+            {
+                using var migrateCommand = new NpgsqlCommand(@"
+                    UPDATE sessions
+                    SET token = @row_key, token_hash = @token_hash
+                    WHERE token = @legacy_token AND token_hash IS NULL", conn, transaction);
+                migrateCommand.Parameters.AddWithValue("row_key", GenerateToken("row_"));
+                migrateCommand.Parameters.AddWithValue("token_hash", ComputeSessionTokenHash(legacyToken));
+                migrateCommand.Parameters.AddWithValue("legacy_token", legacyToken);
+                await migrateCommand.ExecuteNonQueryAsync();
+            }
+
+            using (var indexCommand = new NpgsqlCommand(@"
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_token_hash ON sessions(token_hash);
+                ALTER TABLE sessions ALTER COLUMN token_hash SET NOT NULL;", conn, transaction))
+                await indexCommand.ExecuteNonQueryAsync();
+
+            await transaction.CommitAsync();
         }
 
         /// <summary>
@@ -52,20 +85,19 @@ namespace Games
         public async Task<string> CreateSessionAsync(long userId, string? ipAddress = null)
         {
             var token = GenerateToken("sess_");
+            var tokenHash = ComputeSessionTokenHash(token);
+            var rowKey = GenerateToken("row_");
             var expiresAt = DateTimeOffset.UtcNow.AddYears(1);
 
             using var conn = new NpgsqlConnection(_connectionString);
             await conn.OpenAsync();
 
             using var cmd = new NpgsqlCommand(@"
-                INSERT INTO sessions (token, user_id, created_at, expires_at, last_ip)
-                VALUES (@token, @user_id, NOW(), @expires_at, @ip)
-                ON CONFLICT (token) DO UPDATE SET
-                    user_id = EXCLUDED.user_id,
-                    expires_at = EXCLUDED.expires_at,
-                    last_ip = EXCLUDED.last_ip", conn);
+                INSERT INTO sessions (token, token_hash, user_id, created_at, expires_at, last_ip)
+                VALUES (@row_key, @token_hash, @user_id, NOW(), @expires_at, @ip)", conn);
 
-            cmd.Parameters.AddWithValue("token", token);
+            cmd.Parameters.AddWithValue("row_key", rowKey);
+            cmd.Parameters.AddWithValue("token_hash", tokenHash);
             cmd.Parameters.AddWithValue("user_id", userId);
             cmd.Parameters.AddWithValue("expires_at", expiresAt.UtcDateTime);
             cmd.Parameters.AddWithValue("ip", ipAddress != null ? (object)IPAddress.Parse(ipAddress) : DBNull.Value);
@@ -88,24 +120,25 @@ namespace Games
 
         private async Task<long?> ValidateDbSessionAsync(string token)
         {
-            var userId = await LookupSessionByTokenAsync(token);
+            var tokenHash = ComputeSessionTokenHash(token);
+            var userId = await LookupSessionByTokenAsync(tokenHash);
             if (userId.HasValue)
-                await TryExtendSessionAsync(token);
+                await TryExtendSessionAsync(tokenHash);
             return userId;
         }
 
-        private async Task<long?> LookupSessionByTokenAsync(string token)
+        private async Task<long?> LookupSessionByTokenAsync(string tokenHash)
         {
             using var conn = new NpgsqlConnection(_connectionString);
             await conn.OpenAsync();
 
             using var cmd = new NpgsqlCommand(@"
                 SELECT user_id FROM sessions 
-                WHERE token = @token 
+                WHERE token_hash = @token_hash 
                 AND expires_at > NOW()
                 LIMIT 1", conn);
 
-            cmd.Parameters.AddWithValue("token", token);
+            cmd.Parameters.AddWithValue("token_hash", tokenHash);
             var result = await cmd.ExecuteScalarAsync();
 
             if (result is long userId)
@@ -120,29 +153,34 @@ namespace Games
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> _lastExtended = new();
 
-        private async Task TryExtendSessionAsync(string token)
+        private async Task TryExtendSessionAsync(string tokenHash)
         {
-            if (_lastExtended.TryGetValue(token, out var lastExtend) && lastExtend > DateTime.UtcNow.AddHours(-1))
+            if (_lastExtended.TryGetValue(tokenHash, out var lastExtend) && lastExtend > DateTime.UtcNow.AddHours(-1))
                 return;
 
-            await ExtendSessionAsync(token);
-            _lastExtended[token] = DateTime.UtcNow;
+            await ExtendSessionByHashAsync(tokenHash);
+            _lastExtended[tokenHash] = DateTime.UtcNow;
         }
 
         /// <summary>
         /// Extends session expiration by updating last activity.
         /// </summary>
-        public async Task ExtendSessionAsync(string token)
+        public Task ExtendSessionAsync(string token)
+        {
+            if (string.IsNullOrWhiteSpace(token))
+                return Task.CompletedTask;
+            return ExtendSessionByHashAsync(ComputeSessionTokenHash(token));
+        }
+
+        private async Task ExtendSessionByHashAsync(string tokenHash)
         {
             using var conn = new NpgsqlConnection(_connectionString);
             await conn.OpenAsync();
-
             using var cmd = new NpgsqlCommand(@"
-                UPDATE sessions 
+                UPDATE sessions
                 SET expires_at = NOW() + INTERVAL '1 year'
-                WHERE token = @token", conn);
-            
-            cmd.Parameters.AddWithValue("token", token);
+                WHERE token_hash = @token_hash", conn);
+            cmd.Parameters.AddWithValue("token_hash", tokenHash);
             await cmd.ExecuteNonQueryAsync();
         }
 
@@ -181,14 +219,17 @@ WHERE grp = (SELECT grp FROM streak ORDER BY d DESC LIMIT 1)", conn);
         /// </summary>
         public async Task RevokeSessionAsync(string token)
         {
+            if (string.IsNullOrWhiteSpace(token))
+                return;
+
+            var tokenHash = ComputeSessionTokenHash(token);
             using var conn = new NpgsqlConnection(_connectionString);
             await conn.OpenAsync();
-
-            using var cmd = new NpgsqlCommand(@"
-                DELETE FROM sessions WHERE token = @token", conn);
-            
-            cmd.Parameters.AddWithValue("token", token);
+            using var cmd = new NpgsqlCommand(
+                "DELETE FROM sessions WHERE token_hash = @token_hash", conn);
+            cmd.Parameters.AddWithValue("token_hash", tokenHash);
             await cmd.ExecuteNonQueryAsync();
+            _lastExtended.TryRemove(tokenHash, out _);
         }
 
         /// <summary>
@@ -370,6 +411,18 @@ WHERE grp = (SELECT grp FROM streak ORDER BY d DESC LIMIT 1)", conn);
 
 
 
+
+        private static string ComputeSessionTokenHash(string token)
+        {
+            using (var sha256 = SHA256.Create())
+            {
+                var hash = sha256.ComputeHash(Encoding.UTF8.GetBytes(token));
+                var builder = new StringBuilder(hash.Length * 2);
+                foreach (var value in hash)
+                    builder.Append(value.ToString("x2"));
+                return builder.ToString();
+            }
+        }
 
         private static string GenerateToken(string prefix)
         {
