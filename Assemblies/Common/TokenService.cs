@@ -34,7 +34,7 @@ namespace Games
         {
             await using var conn = new NpgsqlConnection(_connectionString);
             await conn.OpenAsync();
-            await using var transaction = await conn.BeginTransactionAsync();
+            using var transaction = conn.BeginTransaction();
 
             using (var lockCommand = new NpgsqlCommand("SELECT pg_advisory_xact_lock(731946201)", conn, transaction))
                 await lockCommand.ExecuteNonQueryAsync();
@@ -75,7 +75,7 @@ namespace Games
                 ALTER TABLE sessions ALTER COLUMN token_hash SET NOT NULL;", conn, transaction))
                 await indexCommand.ExecuteNonQueryAsync();
 
-            await transaction.CommitAsync();
+            transaction.Commit();
         }
 
         /// <summary>
