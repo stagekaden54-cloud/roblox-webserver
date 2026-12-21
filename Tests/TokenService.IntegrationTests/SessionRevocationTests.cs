@@ -56,6 +56,7 @@ public sealed class SessionRevocationTests : IAsyncLifetime
             .Build();
 
         _service = new GameTokenService(configuration);
+        await _service.InitializeAsync();
     }
 
     public async Task DisposeAsync()
@@ -106,8 +107,8 @@ public sealed class SessionRevocationTests : IAsyncLifetime
         {
             await conn.OpenAsync();
             await using var expire = new NpgsqlCommand(
-                "UPDATE sessions SET expires_at = NOW() - INTERVAL '1 second' WHERE token = @token", conn);
-            expire.Parameters.AddWithValue("token", token);
+                "UPDATE sessions SET expires_at = NOW() - INTERVAL '1 second' WHERE token_hash = @token_hash", conn);
+            expire.Parameters.AddWithValue("token_hash", ComputeTokenHash(token));
             await expire.ExecuteNonQueryAsync();
         }
 
@@ -123,8 +124,8 @@ public sealed class SessionRevocationTests : IAsyncLifetime
         {
             await conn.OpenAsync();
             await using var shorten = new NpgsqlCommand(
-                "UPDATE sessions SET expires_at = NOW() + INTERVAL '5 minutes' WHERE token = @token", conn);
-            shorten.Parameters.AddWithValue("token", token);
+                "UPDATE sessions SET expires_at = NOW() + INTERVAL '5 minutes' WHERE token_hash = @token_hash", conn);
+            shorten.Parameters.AddWithValue("token_hash", ComputeTokenHash(token));
             await shorten.ExecuteNonQueryAsync();
         }
 
@@ -134,10 +135,62 @@ public sealed class SessionRevocationTests : IAsyncLifetime
         {
             await conn.OpenAsync();
             await using var readExpiration = new NpgsqlCommand(
-                "SELECT expires_at > NOW() + INTERVAL '300 days' FROM sessions WHERE token = @token", conn);
-            readExpiration.Parameters.AddWithValue("token", token);
+                "SELECT expires_at > NOW() + INTERVAL '300 days' FROM sessions WHERE token_hash = @token_hash", conn);
+            readExpiration.Parameters.AddWithValue("token_hash", ComputeTokenHash(token));
             Assert.True((bool)(await readExpiration.ExecuteScalarAsync())!);
         }
+    }
+
+    [Fact]
+    public async Task NewSession_StoresOnlyTokenHash()
+    {
+        var token = await _service.CreateSessionAsync(42);
+        await using var conn = new NpgsqlConnection(_testConnectionString);
+        await conn.OpenAsync();
+        await using var check = new NpgsqlCommand(@"
+            SELECT token <> @raw_token AND token_hash = @token_hash
+            FROM sessions WHERE token_hash = @token_hash", conn);
+        check.Parameters.AddWithValue("raw_token", token);
+        check.Parameters.AddWithValue("token_hash", ComputeTokenHash(token));
+        Assert.True((bool)(await check.ExecuteScalarAsync())!);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_MigratesLegacyPlaintextSessionWithoutLoggingUserOut()
+    {
+        const string legacyToken = "sess_legacy-token-for-migration-test";
+        await using (var conn = new NpgsqlConnection(_testConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var allowLegacy = new NpgsqlCommand(
+                "ALTER TABLE sessions ALTER COLUMN token_hash DROP NOT NULL", conn);
+            await allowLegacy.ExecuteNonQueryAsync();
+            await using var insert = new NpgsqlCommand(@"
+                INSERT INTO sessions (token, token_hash, user_id, expires_at)
+                VALUES (@token, NULL, 84, NOW() + INTERVAL '1 day')", conn);
+            insert.Parameters.AddWithValue("token", legacyToken);
+            await insert.ExecuteNonQueryAsync();
+        }
+
+        await _service.InitializeAsync();
+        Assert.Equal(84L, await _service.ValidateSessionAsync(legacyToken));
+
+        await using (var conn = new NpgsqlConnection(_testConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var check = new NpgsqlCommand(@"
+                SELECT count(*) = 0 FROM sessions
+                WHERE token = @legacy_token OR token_hash IS NULL", conn);
+            check.Parameters.AddWithValue("legacy_token", legacyToken);
+            Assert.True((bool)(await check.ExecuteScalarAsync())!);
+        }
+    }
+
+    private static string ComputeTokenHash(string token)
+    {
+        using var sha256 = System.Security.Cryptography.SHA256.Create();
+        var bytes = sha256.ComputeHash(System.Text.Encoding.UTF8.GetBytes(token));
+        return BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
     }
 
     [Fact]
