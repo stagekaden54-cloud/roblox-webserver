@@ -80,7 +80,7 @@ namespace Games
 
         /// <summary>
         /// Creates a persistent session token for web authentication.
-        /// These tokens are stored in the database and last for 1 year.
+        /// Only a one-way SHA-256 hash is stored in the database; the bearer token is returned once and lasts for 1 year.
         /// </summary>
         public async Task<string> CreateSessionAsync(long userId, string? ipAddress = null)
         {
