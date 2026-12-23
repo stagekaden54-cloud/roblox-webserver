@@ -58,6 +58,7 @@ public sealed class CurrentUserServiceTests : IAsyncLifetime
             .Build();
 
         _tokenService = new GameTokenService(configuration);
+        await _tokenService.InitializeAsync();
         _httpContextAccessor = new HttpContextAccessor();
         _httpContext = new DefaultHttpContext();
         _httpContextAccessor.HttpContext = _httpContext;
