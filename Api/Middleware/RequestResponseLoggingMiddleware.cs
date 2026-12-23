@@ -106,7 +106,7 @@ public class RequestResponseLoggingMiddleware
             }
             else
             {
-                sb.AppendLine($"      {header.Key}: {IsSensitiveHeader(header.Key) ? "[Redacted]" : Sanitize(header.Value)}");
+                sb.AppendLine($"      {header.Key}: {(IsSensitiveHeader(header.Key) ? "[Redacted]" : Sanitize(header.Value))}");
             }
         }
 
@@ -126,7 +126,7 @@ public class RequestResponseLoggingMiddleware
 
         foreach (var header in context.Response.Headers)
         {
-            sb.AppendLine($"      {header.Key}: {IsSensitiveHeader(header.Key) ? "[Redacted]" : Sanitize(header.Value)}");
+            sb.AppendLine($"      {header.Key}: {(IsSensitiveHeader(header.Key) ? "[Redacted]" : Sanitize(header.Value))}");
         }
 
         // Response bodies are intentionally omitted to avoid logging session or account data.

@@ -61,7 +61,15 @@ namespace Api.Controllers
             {
                 username = username ?? string.Empty,
                 hasPasswordSet = !string.IsNullOrEmpty(password),
-                email = email ?? string.Empty
+                email = email ?? string.Empty,
+                Username = username ?? string.Empty,
+                HasPasswordSet = !string.IsNullOrEmpty(password),
+                Email = new
+                {
+                    Value = email ?? string.Empty,
+                    IsVerified = false
+                },
+                AgeBracket = 0
             };
 
             return Ok(payload);

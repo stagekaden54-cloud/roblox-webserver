@@ -47,25 +47,49 @@ namespace Website.Controllers.Client
 
         [HttpGet("PlaceLauncher.ashx")]
         [HttpPost("PlaceLauncher.ashx")]
-        public async Task<IActionResult> PlaceLauncher([FromQuery] string request, [FromQuery] long? placeId, [FromQuery] int? serverPort, [FromQuery] string? jobid, [FromQuery] bool? guest)
+        public async Task<IActionResult> PlaceLauncher(
+            [FromQuery] string request,
+            [FromQuery] long? placeId,
+            [FromQuery] int? serverPort,
+            [FromQuery] string? jobid,
+            [FromQuery] string? jobId,
+            [FromQuery] string? gameId,
+            [FromQuery] long? userId,
+            [FromQuery] bool? guest)
         {
             var requestId = Guid.NewGuid().ToString("N")[..8];
+            var resolvedJobId = PlaceLauncherRequest.FirstJobId(jobid, jobId, gameId);
 
             if (guest == true)
             {
                 HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
             }
-            
-            if (placeId == null)
-            {
-                return Ok(new PlaceLauncherResponse { status = 8, message = "Place does not exist" });
-            }
 
             try
             {
+                if (PlaceLauncherRequest.IsCheckGameJobStatus(request))
+                {
+                    return await HandleCheckGameJobStatus(resolvedJobId, requestId);
+                }
+
+                if (PlaceLauncherRequest.IsFollowUser(request))
+                {
+                    var follow = await ResolveFollowUserTargetAsync(userId);
+                    if (follow.Error != null)
+                        return follow.Error;
+
+                    placeId = follow.PlaceId;
+                    resolvedJobId = follow.JobId;
+                }
+
+                if (placeId == null)
+                {
+                    return Ok(new PlaceLauncherResponse { status = 8, message = "Place does not exist" });
+                }
+
                 return request switch
                 {
-                    "RequestGame" or "RequestGameJob" or "RequestFollowUser" => await HandleRequestGame(placeId.Value, request, jobid, requestId),
+                    "RequestGame" or "RequestGameJob" or "RequestFollowUser" => await HandleRequestGame(placeId.Value, request, resolvedJobId, requestId),
                     "RequestPrivateGame" => await HandleRequestPrivateGame(placeId.Value, Request.Query["accessCode"].ToString(), requestId),
                     "CloudEdit" => await HandleCloudEdit(placeId.Value, requestId),
                     "AuthenticateTicket" => await HandleAuthenticateTicket(),
@@ -187,6 +211,59 @@ namespace Website.Controllers.Client
             {
                 return (false, 0, 0);
             }
+        }
+
+        private async Task<IActionResult> HandleCheckGameJobStatus(string? jobId, string requestId)
+        {
+            if (string.IsNullOrWhiteSpace(jobId))
+            {
+                return Ok(new PlaceLauncherResponse { status = 4, message = "Missing jobId" });
+            }
+
+            var (alive, serverPort, placeId) = await GetGameServerInfoAsync(jobId);
+            if (!alive)
+            {
+                return Ok(new PlaceLauncherResponse
+                {
+                    status = 1,
+                    jobId = jobId,
+                    message = "Waiting for server"
+                });
+            }
+
+            long userId = await GetCurrentUserIdAsync();
+            var ticketToken = await _tokenService.CreateGameTicketAsync(userId, placeId, jobId);
+            var baseUrl = _configuration["PublicBaseUrl"]?.TrimEnd('/');
+            var joinScriptUrl = $"{baseUrl}/game/join.ashx?serverPort={serverPort}&gameid={placeId}&jobid={jobId}";
+            var authenticationUrl = $"{baseUrl}/Login/Negotiate.ashx";
+
+            Console.WriteLine($"[PlaceLauncher {requestId}] CheckGameJobStatus ready job={jobId} place={placeId}");
+
+            return Ok(new PlaceLauncherResponse
+            {
+                jobId = jobId,
+                status = 2,
+                joinScriptUrl = joinScriptUrl,
+                authenticationUrl = authenticationUrl,
+                authenticationTicket = ticketToken,
+                message = null
+            });
+        }
+
+        private async Task<(long? PlaceId, string? JobId, IActionResult? Error)> ResolveFollowUserTargetAsync(long? followUserId)
+        {
+            if (followUserId == null || followUserId <= 0)
+            {
+                return (null, null, Ok(new PlaceLauncherResponse { status = 4, message = "Missing userId" }));
+            }
+
+            var presence = await _gamePresenceService.GetUserGamePresenceAsync(followUserId.Value);
+            if (presence == null || !presence.IsInGame || presence.PlaceId <= 0)
+            {
+                return (null, null, Ok(new PlaceLauncherResponse { status = 10, message = "The user has left the game" }));
+            }
+
+            return (presence.PlaceId, presence.JobId, null);
         }
 
         private async Task<long> GetCurrentUserIdAsync()

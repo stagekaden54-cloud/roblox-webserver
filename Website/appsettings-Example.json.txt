@@ -19,7 +19,7 @@
   "PublicAPIBaseUrlName": "api.freblx.com",
   "DataBaseUrlName": "data.freblx.com",
   "Auth": {
-    "CookieDomain": ""
+    "CookieDomain": ".freblx.com"
   },
   "Features": {
     "EnableRequestLogging": true,

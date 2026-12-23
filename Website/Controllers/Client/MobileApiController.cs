@@ -110,9 +110,7 @@ namespace Website.Controllers.Client
             }
 
             var expires = System.DateTimeOffset.UtcNow.AddYears(1);
-            var rawDomain = config["Auth:CookieDomain"];
-            var cookieDomain = string.IsNullOrWhiteSpace(rawDomain) ? null
-                : rawDomain.StartsWith(".") ? rawDomain : "." + rawDomain;
+            var cookieDomain = AuthCookieDomain.Resolve(config["Auth:CookieDomain"], Request.Host.Host);
 
             void SetLoginCookie(string name, string value)
             {
@@ -256,9 +254,7 @@ namespace Website.Controllers.Client
             }
 
             var expires = System.DateTimeOffset.UtcNow.AddYears(1);
-            var rawDomain = config["Auth:CookieDomain"];
-            var cookieDomain = string.IsNullOrWhiteSpace(rawDomain) ? null
-                : rawDomain.StartsWith(".") ? rawDomain : "." + rawDomain;
+            var cookieDomain = AuthCookieDomain.Resolve(config["Auth:CookieDomain"], Request.Host.Host);
 
             Response.Cookies.Append(".ROBLOSECURITY", token, new Microsoft.AspNetCore.Http.CookieOptions
             {
@@ -348,9 +344,7 @@ namespace Website.Controllers.Client
                 }
             }
 
-            var rawDomain = config["Auth:CookieDomain"];
-            var cookieDomain = string.IsNullOrWhiteSpace(rawDomain) ? null
-                : rawDomain.StartsWith(".") ? rawDomain : "." + rawDomain;
+            var cookieDomain = AuthCookieDomain.Resolve(config["Auth:CookieDomain"], Request.Host.Host);
 
             Response.Cookies.Append(".ROBLOSECURITY", string.Empty, new Microsoft.AspNetCore.Http.CookieOptions
             {
