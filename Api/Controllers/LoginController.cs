@@ -109,16 +109,14 @@ namespace Api.Controllers
                 return StatusCode(500, new { errors = new[] { new { code = 8, message = "Unable to create a session" } } });
             }
             var expires = DateTimeOffset.UtcNow.AddYears(1);
-            var rawDomain = config["Auth:CookieDomain"];
-            var cookieDomain = string.IsNullOrWhiteSpace(rawDomain) ? null
-                : "." + rawDomain.Trim().TrimStart('.');
+            var cookieDomain = AuthCookieDomain.Resolve(config["Auth:CookieDomain"], Request.Host.Host);
 
             void SetLoginCookie(string name, string value)
             {
                 Response.Cookies.Append(name, value, new CookieOptions
                 {
                     HttpOnly = true,
-                    Secure = true,
+                    Secure = Request.IsHttps,
                     SameSite = SameSiteMode.Lax,
                     Expires = expires,
                     Path = "/",
@@ -227,16 +225,14 @@ namespace Api.Controllers
             }
 
             var expires = DateTimeOffset.UtcNow.AddDays(14);
-            var rawDomain = config["Auth:CookieDomain"];
-            var cookieDomain = string.IsNullOrWhiteSpace(rawDomain) ? null
-                : rawDomain.StartsWith(".") ? rawDomain : "." + rawDomain;
+            var cookieDomain = AuthCookieDomain.Resolve(config["Auth:CookieDomain"], Request.Host.Host);
 
             void SetLoginCookie(string name, string value)
             {
                 Response.Cookies.Append(name, value, new CookieOptions
                 {
                     HttpOnly = true,
-                    Secure = true,
+                    Secure = Request.IsHttps,
                     SameSite = SameSiteMode.Lax,
                     Expires = expires,
                     Path = "/",

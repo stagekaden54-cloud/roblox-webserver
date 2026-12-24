@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System;
 using Microsoft.Extensions.Configuration;
+using Common;
 using Games;
 using System.Threading.Tasks;
 
@@ -45,17 +46,14 @@ namespace Api.Controllers
 
         private void ExpireSessionCookie(IConfiguration config, string cookieName)
         {
-            var rawCookieDomain = config["Auth:CookieDomain"];
-            var normalizedCookieDomain = string.IsNullOrWhiteSpace(rawCookieDomain)
-                ? null
-                : "." + rawCookieDomain.Trim().TrimStart('.');
+            var normalizedCookieDomain = AuthCookieDomain.Resolve(config["Auth:CookieDomain"], Request.Host.Host);
             Response.Cookies.Append(
                 cookieName,
                 string.Empty,
                 new CookieOptions
                 {
                     HttpOnly = true,
-                    Secure = true,
+                    Secure = Request.IsHttps,
                     SameSite = SameSiteMode.Lax,
                     Expires = DateTimeOffset.UnixEpoch,
                     MaxAge = TimeSpan.Zero,

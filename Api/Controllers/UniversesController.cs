@@ -215,8 +215,8 @@ namespace Api.Controllers
                     {
                         try
                         {
-                            var connectionString = DatabaseUtilities.GetConnectionString(_configuration);
-                            using var conn = new NpgsqlConnection(connectionString);
+                            var editorConnectionString = DatabaseUtilities.GetConnectionString(_configuration);
+                            using var conn = new NpgsqlConnection(editorConnectionString);
                             await conn.OpenAsync();
 
                             var paramsList = new List<string>();
