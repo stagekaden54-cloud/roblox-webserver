@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Games;
 using Users;
 using Api.Services;
+using Common;
 
 namespace Api.Controllers
 {
@@ -33,6 +34,8 @@ namespace Api.Controllers
             string? username = null;
             string? email = null;
             string? password = null;
+            bool emailVerified = false;
+            DateTime? birthday = null;
 
             try
             {
@@ -42,7 +45,7 @@ namespace Api.Controllers
 
                 using var conn = new NpgsqlConnection(connString);
                 conn.Open();
-                using var cmd = new NpgsqlCommand("select user_name, password, email from users where user_id = @id limit 1", conn);
+                using var cmd = new NpgsqlCommand("select user_name, password, email, email_verified, birthday from users where user_id = @id limit 1", conn);
                 cmd.Parameters.AddWithValue("id", userId);
                 using var reader = cmd.ExecuteReader();
                 if (!reader.Read())
@@ -52,6 +55,8 @@ namespace Api.Controllers
                 username = reader.IsDBNull(0) ? null : reader.GetString(0);
                 password = reader.IsDBNull(1) ? null : reader.GetString(1);
                 email = reader.IsDBNull(2) ? null : reader.GetString(2);
+                emailVerified = !reader.IsDBNull(3) && reader.GetBoolean(3);
+                birthday = reader.IsDBNull(4) ? null : reader.GetDateTime(4);
             }
             catch
             {
@@ -67,9 +72,9 @@ namespace Api.Controllers
                 Email = new
                 {
                     Value = email ?? string.Empty,
-                    IsVerified = false
+                    IsVerified = emailVerified
                 },
-                AgeBracket = 0
+                AgeBracket = AccountAgeBracket.FromBirthday(birthday)
             };
 
             return Ok(payload);

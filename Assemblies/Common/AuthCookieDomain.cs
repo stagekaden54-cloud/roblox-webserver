@@ -10,12 +10,34 @@ namespace Common
     {
         public static string? Resolve(string? configuredDomain, string? requestHost)
         {
+            var host = NormalizeHost(requestHost);
+            if (IsHostOnly(host))
+                return null;
+
             if (!string.IsNullOrWhiteSpace(configuredDomain))
             {
                 var trimmed = configuredDomain.Trim().TrimStart('.');
-                return string.IsNullOrEmpty(trimmed) ? null : "." + trimmed;
+                if (string.IsNullOrEmpty(trimmed))
+                    return null;
+
+                if (!string.IsNullOrEmpty(host) && HostMatchesDomain(host, trimmed))
+                    return "." + trimmed;
+
+                return null;
             }
 
+            if (string.IsNullOrEmpty(host))
+                return null;
+
+            var parts = host.Split('.');
+            if (parts.Length < 2)
+                return null;
+
+            return "." + parts[parts.Length - 2] + "." + parts[parts.Length - 1];
+        }
+
+        private static string? NormalizeHost(string? requestHost)
+        {
             if (string.IsNullOrWhiteSpace(requestHost))
                 return null;
 
@@ -24,17 +46,24 @@ namespace Common
             if (colon >= 0)
                 host = host.Substring(0, colon);
 
+            return host;
+        }
+
+        private static bool IsHostOnly(string? host)
+        {
+            if (string.IsNullOrEmpty(host))
+                return false;
+
             if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase))
-                return null;
+                return true;
 
-            if (IPAddress.TryParse(host, out _))
-                return null;
+            return IPAddress.TryParse(host, out _);
+        }
 
-            var parts = host.Split('.');
-            if (parts.Length < 2)
-                return null;
-
-            return "." + parts[parts.Length - 2] + "." + parts[parts.Length - 1];
+        private static bool HostMatchesDomain(string host, string domain)
+        {
+            return host.Equals(domain, StringComparison.OrdinalIgnoreCase)
+                || host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase);
         }
     }
 }

@@ -26,4 +26,18 @@ public sealed class AuthCookieDomainTests
         Assert.Null(AuthCookieDomain.Resolve("", "127.0.0.1"));
         Assert.Null(AuthCookieDomain.Resolve("", "192.168.1.20:5077"));
     }
+
+    [Fact]
+    public void ConfiguredPublicDomain_IsIgnoredForLocalAndIpHosts()
+    {
+        Assert.Null(AuthCookieDomain.Resolve(".freblx.com", "localhost"));
+        Assert.Null(AuthCookieDomain.Resolve(".freblx.com", "127.0.0.1"));
+        Assert.Null(AuthCookieDomain.Resolve("freblx.com", "192.168.1.20:5077"));
+    }
+
+    [Fact]
+    public void ConfiguredDomain_IsIgnoredWhenItDoesNotSuffixTheRequestHost()
+    {
+        Assert.Null(AuthCookieDomain.Resolve(".freblx.com", "www.example.com"));
+    }
 }
