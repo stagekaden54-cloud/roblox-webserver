@@ -185,8 +185,20 @@ namespace Website.Controllers.Client
 
         private async Task<(bool Alive, int Port, long PlaceId)> GetGameServerInfoAsync(string jobId)
         {
-            if (string.IsNullOrWhiteSpace(jobId))
+            var snapshot = await GetGameServerSnapshotAsync(jobId);
+            if (!snapshot.Found ||
+                !GameServerStatusValidator.IsJoinable(snapshot.PlaceId, snapshot.Port, snapshot.Status))
+            {
                 return (false, 0, 0);
+            }
+
+            return (true, snapshot.Port, snapshot.PlaceId);
+        }
+
+        private async Task<GameServerSnapshot> GetGameServerSnapshotAsync(string jobId)
+        {
+            if (string.IsNullOrWhiteSpace(jobId))
+                return GameServerSnapshot.Missing;
 
             try
             {
@@ -199,17 +211,14 @@ namespace Website.Controllers.Client
                 var response = await httpClient.GetAsync(
                     $"{arbiterUrl}/api/gameservers/{Uri.EscapeDataString(jobId)}/status");
                 if (!response.IsSuccessStatusCode)
-                    return (false, 0, 0);
+                    return GameServerSnapshot.Missing;
 
                 var json = await response.Content.ReadAsStringAsync();
-                if (!ArbiterGameServerStatusParser.TryParse(json, out var actualPlaceId, out var actualPort))
-                    return (false, 0, 0);
-
-                return (true, actualPort, actualPlaceId);
+                return GameServerSnapshot.FromJson(json);
             }
             catch
             {
-                return (false, 0, 0);
+                return GameServerSnapshot.Missing;
             }
         }
 
@@ -220,8 +229,9 @@ namespace Website.Controllers.Client
                 return Ok(new PlaceLauncherResponse { status = 4, message = "Missing jobId" });
             }
 
-            var (alive, serverPort, placeId) = await GetGameServerInfoAsync(jobId);
-            if (!alive)
+            var snapshot = await GetGameServerSnapshotAsync(jobId);
+            var pollKind = PlaceLauncherJobPoll.Classify(snapshot.Found, snapshot.Status);
+            if (pollKind == PlaceLauncherJobPollKind.Waiting)
             {
                 return Ok(new PlaceLauncherResponse
                 {
@@ -231,7 +241,29 @@ namespace Website.Controllers.Client
                 });
             }
 
+            if (pollKind != PlaceLauncherJobPollKind.Ready ||
+                !GameServerStatusValidator.IsJoinable(snapshot.PlaceId, snapshot.Port, snapshot.Status))
+            {
+                return Ok(new PlaceLauncherResponse
+                {
+                    status = 4,
+                    jobId = jobId,
+                    message = "The requested game server is no longer available."
+                });
+            }
+
+            var serverPort = snapshot.Port;
+            var placeId = snapshot.PlaceId;
             long userId = await GetCurrentUserIdAsync();
+            if (userId > 0 && !await UserCanAccessPlaceAsync(userId, placeId))
+            {
+                return Ok(new PlaceLauncherResponse { status = 3, message = "Access denied" });
+            }
+
+            var vipDenied = await DenyIfVipJobRequiresAccessAsync(snapshot.PrivateServerId, userId);
+            if (vipDenied != null)
+                return vipDenied;
+
             var ticketToken = await _tokenService.CreateGameTicketAsync(userId, placeId, jobId);
             var baseUrl = _configuration["PublicBaseUrl"]?.TrimEnd('/');
             var joinScriptUrl = $"{baseUrl}/game/join.ashx?serverPort={serverPort}&gameid={placeId}&jobid={jobId}";
@@ -263,7 +295,52 @@ namespace Website.Controllers.Client
                 return (null, null, Ok(new PlaceLauncherResponse { status = 10, message = "The user has left the game" }));
             }
 
+            var snapshot = await GetGameServerSnapshotAsync(presence.JobId);
+            var callerId = await GetCurrentUserIdAsync();
+            var vipDenied = await DenyIfVipJobRequiresAccessAsync(snapshot.PrivateServerId, callerId);
+            if (vipDenied != null)
+                return (null, null, vipDenied);
+
             return (presence.PlaceId, presence.JobId, null);
+        }
+
+        private async Task<IActionResult?> DenyIfVipJobRequiresAccessAsync(string? privateServerId, long userId)
+        {
+            if (string.IsNullOrWhiteSpace(privateServerId) ||
+                !long.TryParse(privateServerId, out var parsedPrivateServerId) ||
+                parsedPrivateServerId <= 0)
+            {
+                return null;
+            }
+
+            if (userId <= 0)
+            {
+                return Ok(new PlaceLauncherResponse { status = 3, message = "You must be logged in to join a VIP server" });
+            }
+
+            var connectionString = _configuration.GetConnectionString("Default");
+            if (string.IsNullOrEmpty(connectionString))
+            {
+                return Ok(new PlaceLauncherResponse { status = 4, message = "This VIP server link is invalid" });
+            }
+
+            var privateServer = await PrivateServersRepository.GetByIdAsync(connectionString, parsedPrivateServerId);
+            if (privateServer == null)
+            {
+                return Ok(new PlaceLauncherResponse { status = 4, message = "This VIP server link is invalid" });
+            }
+
+            if (!privateServer.Active || privateServer.ExpiresAt <= DateTime.UtcNow)
+            {
+                return Ok(new PlaceLauncherResponse { status = 4, message = "This VIP server is no longer active" });
+            }
+
+            if (!await PrivateServersRepository.CanJoinAsync(connectionString, privateServer, userId))
+            {
+                return Ok(new PlaceLauncherResponse { status = 3, message = "You do not have access to this VIP server" });
+            }
+
+            return null;
         }
 
         private async Task<long> GetCurrentUserIdAsync()
@@ -347,6 +424,11 @@ namespace Website.Controllers.Client
                         message = "The requested game server does not belong to this place."
                     });
                 }
+
+                var resumeSnapshot = await GetGameServerSnapshotAsync(providedJobId);
+                var vipDenied = await DenyIfVipJobRequiresAccessAsync(resumeSnapshot.PrivateServerId, userId);
+                if (vipDenied != null)
+                    return vipDenied;
 
                 gameId = providedJobId;
                 serverPort = resumePort;
@@ -1117,6 +1199,76 @@ namespace Website.Controllers.Client
 
             [JsonPropertyName("lastActivityTime")]
             public DateTime LastActivityTime { get; set; }
+        }
+
+        private sealed class GameServerSnapshot
+        {
+            public static GameServerSnapshot Missing { get; } = new();
+
+            public bool Found { get; init; }
+            public string? Status { get; init; }
+            public int Port { get; init; }
+            public long PlaceId { get; init; }
+            public string? PrivateServerId { get; init; }
+
+            public static GameServerSnapshot FromJson(string? json)
+            {
+                if (string.IsNullOrWhiteSpace(json))
+                    return Missing;
+
+                try
+                {
+                    using var document = JsonDocument.Parse(json);
+                    var root = document.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object)
+                        return Missing;
+
+                    long placeId = 0;
+                    int port = 0;
+                    string? status = null;
+                    string? privateServerId = null;
+
+                    if (root.TryGetProperty("placeId", out var placeElement) &&
+                        placeElement.ValueKind == JsonValueKind.Number)
+                    {
+                        placeElement.TryGetInt64(out placeId);
+                    }
+
+                    if (root.TryGetProperty("port", out var portElement) &&
+                        portElement.ValueKind == JsonValueKind.Number)
+                    {
+                        portElement.TryGetInt32(out port);
+                    }
+
+                    if (root.TryGetProperty("status", out var statusElement) &&
+                        statusElement.ValueKind == JsonValueKind.String)
+                    {
+                        status = statusElement.GetString();
+                    }
+
+                    if (root.TryGetProperty("privateServerId", out var privateElement))
+                    {
+                        privateServerId = privateElement.ValueKind == JsonValueKind.String
+                            ? privateElement.GetString()
+                            : privateElement.ValueKind == JsonValueKind.Number
+                                ? privateElement.GetRawText()
+                                : null;
+                    }
+
+                    return new GameServerSnapshot
+                    {
+                        Found = true,
+                        Status = status,
+                        Port = port,
+                        PlaceId = placeId,
+                        PrivateServerId = string.IsNullOrWhiteSpace(privateServerId) ? null : privateServerId
+                    };
+                }
+                catch (JsonException)
+                {
+                    return Missing;
+                }
+            }
         }
     }
 }
