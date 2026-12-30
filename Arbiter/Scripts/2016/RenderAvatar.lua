@@ -46,10 +46,12 @@ end
 -- the back of a white head, which disappears on the profile page.
 local faceDir = -head.CFrame.lookVector
 local focus = (head.Position + torso.Position) / 2
+local cameraPosition = focus + faceDir * 12 + Vector3.new(0, 0.6, 0)
 local Camera = Instance.new("Camera")
 Camera.Name = "ThumbnailCamera"
 Camera.CameraType = Enum.CameraType.Scriptable
-Camera.CoordinateFrame = CFrame.new((focus + faceDir * 12 + Vector3.new(0, 0.6, 0)).p, focus)
+-- 2016 Vector3 has no .p member. CFrame.new accepts the position vectors directly.
+Camera.CoordinateFrame = CFrame.new(cameraPosition, focus)
 Camera.FieldOfView = 40
 Camera.Parent = workspace:GetChildren()[1] or character
 workspace.CurrentCamera = Camera
