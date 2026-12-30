@@ -95,7 +95,7 @@ public class ThumbnailCompatController : ControllerBase
                     var host = Request.Host.HasValue ? Request.Host.Value : "localhost";
                     baseUrl = $"{scheme}://{host}/";
                 }
-                var fullUrl = CombineUrl(baseUrl!, save.FileName);
+                var fullUrl = Thumbnails.ThumbnailUrlScheme.Align(CombineUrl(baseUrl!, save.FileName), Request.Scheme);
                 await PersistThumbnailUrlAsync(userId, fullUrl);
                 return Ok(new { Final = true, Url = fullUrl });
             }
@@ -118,7 +118,7 @@ public class ThumbnailCompatController : ControllerBase
                 url = CombineUrl(cdnBase, derivedFileName);
             }
 
-            return Ok(new { Final = true, Url = url });
+            return Ok(new { Final = true, Url = Thumbnails.ThumbnailUrlScheme.Align(url, Request.Scheme) });
         }
         catch (Exception ex)
         {
@@ -150,7 +150,7 @@ public class ThumbnailCompatController : ControllerBase
             {
                 if (map.TryGetValue(id, out var url) && !string.IsNullOrWhiteSpace(url))
                 {
-                    results.Add(new { userId = id, Final = true, Url = url });
+                    results.Add(new { userId = id, Final = true, Url = Thumbnails.ThumbnailUrlScheme.Align(url, Request.Scheme) });
                 }
                 else
                 {
@@ -163,7 +163,7 @@ public class ThumbnailCompatController : ControllerBase
                         var host = Request.Host.HasValue ? Request.Host.Value : "localhost";
                         baseUrl = $"{scheme}://{host}/";
                     }
-                    var fullUrl = CombineUrl(baseUrl!, save.FileName);
+                    var fullUrl = Thumbnails.ThumbnailUrlScheme.Align(CombineUrl(baseUrl!, save.FileName), Request.Scheme);
                     await PersistThumbnailUrlAsync(id, fullUrl);
                     results.Add(new { userId = id, Final = true, Url = fullUrl });
                 }

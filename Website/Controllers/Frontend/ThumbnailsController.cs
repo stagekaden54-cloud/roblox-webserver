@@ -1499,7 +1499,7 @@ public class ThumbnailsController : ControllerBase
             var host = Request.Host.HasValue ? Request.Host.Value : "localhost";
             baseUrl = $"{scheme}://{host}/";
         }
-        return baseUrl!;
+        return Thumbnails.ThumbnailUrlScheme.Align(baseUrl, Request.Scheme);
     }
 
     private static string CombineUrl(string baseUrl, string relative)
