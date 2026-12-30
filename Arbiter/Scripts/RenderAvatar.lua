@@ -41,19 +41,17 @@ if gear then
 	torso["Right Shoulder"].CurrentAngle = math.rad(90)
 end
 
--- The 2016 head mesh faces opposite the head lookVector. The working headshot
--- camera views that front side; placing the bust camera along lookVector shows
--- the back of a white head, which disappears on the profile page.
+-- The working headshot camera is parented to the character and aimed with CFrame.p.
+-- RCC uses that ThumbnailCamera only when it is under the model it inspects.
+-- The 2016 head faces opposite lookVector, so aim from the front of the head.
 local faceDir = -head.CFrame.lookVector
-local focus = (head.Position + torso.Position) / 2
+local focus = CFrame.new((head.CFrame.p + torso.CFrame.p) / 2)
 local cameraPosition = focus + faceDir * 12 + Vector3.new(0, 0.6, 0)
-local Camera = Instance.new("Camera")
+local Camera = Instance.new("Camera", character)
 Camera.Name = "ThumbnailCamera"
 Camera.CameraType = Enum.CameraType.Scriptable
--- 2016 Vector3 has no .p member. CFrame.new accepts the position vectors directly.
-Camera.CoordinateFrame = CFrame.new(cameraPosition, focus)
+Camera.CoordinateFrame = CFrame.new(cameraPosition.p, focus.p)
 Camera.FieldOfView = 40
-Camera.Parent = workspace:GetChildren()[1] or character
 workspace.CurrentCamera = Camera
 
 print(("[%s] Rendering ..."):format(jobId))
