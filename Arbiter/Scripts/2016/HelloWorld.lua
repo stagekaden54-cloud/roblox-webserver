@@ -13,8 +13,7 @@ game:GetService("RunService"):Run()
 local Player = game.Players:CreateLocalPlayer(0)
 Player.CharacterAppearance = ("https://api.freblx.com/v1/avatar-fetch?placeId=15&userId=1")
 print(Player.CharacterAppearance)
-Player:LoadCharacterBlocking()
---[[Player:LoadCharacter(false)--]]
+Player:LoadCharacter(false)
 
 Player.Character.Animate.Disabled = true
 Player.Character.Torso.Anchored = true
