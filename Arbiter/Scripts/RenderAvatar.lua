@@ -22,35 +22,26 @@ Player.CharacterAppearance = ("%s/Asset/CharacterFetch.ashx?userId=%d"):format(b
 print(Player.CharacterAppearance)
 Player:LoadCharacter(false)
 
-local character = Player.Character
-local head = character:WaitForChild("Head")
-local torso = character:WaitForChild("Torso")
 
-character.Animate.Disabled = true
-for _, child in pairs(character:GetChildren()) do
-	if child:IsA("BasePart") then
-		child.Anchored = true
-	end
-end
 
 game:GetService("RunService"):Run()
 
+Player.Character.Animate.Disabled = true
+Player.Character.Torso.Anchored = true
+
 local gear = Player.Backpack:GetChildren()[1]
 if gear then
-	gear.Parent = character
-	torso["Right Shoulder"].CurrentAngle = math.rad(90)
+    gear.Parent = Player.Character
+    Player.Character.Torso["Right Shoulder"].CurrentAngle = math.rad(90)
 end
 
--- The working headshot camera is parented to the character and aimed with CFrame.p.
--- RCC uses that ThumbnailCamera only when it is under the model it inspects.
--- The 2016 head faces opposite lookVector, so aim from the front of the head.
-local faceDir = -head.CFrame.lookVector
-local focus = CFrame.new((head.CFrame.p + torso.CFrame.p) / 2)
-local cameraPosition = focus + faceDir * 12 + Vector3.new(0, 0.6, 0)
-local Camera = Instance.new("Camera", character)
+-- The last visible bust used this camera setup and looked along Torso.lookVector,
+-- which showed the back of the avatar. Place the camera on the opposite side.
+local focus = Player.Character.Torso.CFrame
+local Camera = Instance.new("Camera", Player.Character)
 Camera.Name = "ThumbnailCamera"
 Camera.CameraType = Enum.CameraType.Scriptable
-Camera.CoordinateFrame = CFrame.new(cameraPosition.p, focus.p)
+Camera.CoordinateFrame = CFrame.new((focus - focus.lookVector * 12).p, focus.p)
 Camera.FieldOfView = 40
 workspace.CurrentCamera = Camera
 
