@@ -20,7 +20,7 @@ game:GetService("ScriptContext").ScriptsDisabled = true
 local Player = game.Players:CreateLocalPlayer(0)
 Player.CharacterAppearance = ("%s/Asset/CharacterFetch.ashx?userId=%d"):format(baseUrl, userId)
 print(Player.CharacterAppearance)
-Player:LoadCharacterBlocking()
+Player:LoadCharacter(false)
 
 
 
