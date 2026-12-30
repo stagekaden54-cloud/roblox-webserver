@@ -22,28 +22,36 @@ Player.CharacterAppearance = ("%s/Asset/CharacterFetch.ashx?userId=%d"):format(b
 print(Player.CharacterAppearance)
 Player:LoadCharacter(false)
 
+local character = Player.Character
+local head = character:WaitForChild("Head")
+local torso = character:WaitForChild("Torso")
 
+character.Animate.Disabled = true
+for _, child in pairs(character:GetChildren()) do
+	if child:IsA("BasePart") then
+		child.Anchored = true
+	end
+end
 
 game:GetService("RunService"):Run()
 
-Player.Character.Animate.Disabled = true
-Player.Character.Torso.Anchored = true
-
 local gear = Player.Backpack:GetChildren()[1]
 if gear then
-    gear.Parent = Player.Character
-    Player.Character.Torso["Right Shoulder"].CurrentAngle = math.rad(90)
+	gear.Parent = character
+	torso["Right Shoulder"].CurrentAngle = math.rad(90)
 end
 
-
-local focus = Player.Character.Torso.CFrame
+-- The 2016 head mesh faces opposite the head lookVector. The working headshot
+-- camera views that front side; placing the bust camera along lookVector shows
+-- the back of a white head, which disappears on the profile page.
+local faceDir = -head.CFrame.lookVector
+local focus = (head.Position + torso.Position) / 2
 local Camera = Instance.new("Camera")
 Camera.Name = "ThumbnailCamera"
 Camera.CameraType = Enum.CameraType.Scriptable
-Camera.CoordinateFrame = CFrame.new((focus + focus.lookVector * 10 + Vector3.new(0, 1.5, 0)).p, focus.p)
-Camera.FieldOfView = 50
-local cameraParent = workspace:GetChildren()[1] or Player.Character
-Camera.Parent = cameraParent
+Camera.CoordinateFrame = CFrame.new((focus + faceDir * 12 + Vector3.new(0, 0.6, 0)).p, focus)
+Camera.FieldOfView = 40
+Camera.Parent = workspace:GetChildren()[1] or character
 workspace.CurrentCamera = Camera
 
 print(("[%s] Rendering ..."):format(jobId))
