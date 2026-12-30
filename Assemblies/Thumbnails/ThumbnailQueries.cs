@@ -153,9 +153,7 @@ namespace Thumbnails
                 @"update users
                   set avatar_render_urls    = (coalesce(avatar_render_urls, '{}'::jsonb) - 'headshot') || jsonb_build_object('avatar', @u),
                       thumbnail_url         = @u,
-                      avatar_thumbnail_url  = coalesce(avatar_thumbnail_url, @u),
-                      headshot_url          = null,
-                      headshot_thumbnail_url = null
+                      avatar_thumbnail_url  = @u
                   where user_id = @id",
                 conn);
             cmd.Parameters.AddWithValue("u", (object?)url ?? DBNull.Value);

@@ -37,11 +37,13 @@ end
 
 
 local focus = Player.Character.Torso.CFrame
-local Camera = Instance.new("Camera", Player.Character)
+local Camera = Instance.new("Camera")
 Camera.Name = "ThumbnailCamera"
 Camera.CameraType = Enum.CameraType.Scriptable
-Camera.CoordinateFrame = CFrame.new((focus + focus.lookVector * 12).p, focus.p)
-Camera.FieldOfView = 40
+Camera.CoordinateFrame = CFrame.new((focus + focus.lookVector * 10 + Vector3.new(0, 1.5, 0)).p, focus.p)
+Camera.FieldOfView = 50
+local cameraParent = workspace:GetChildren()[1] or Player.Character
+Camera.Parent = cameraParent
 workspace.CurrentCamera = Camera
 
 print(("[%s] Rendering ..."):format(jobId))
