@@ -411,8 +411,8 @@ public class ThumbnailsController : ControllerBase
         var exists = await UserQueries.UserExistsAsync(connStr, userId, cancellationToken);
         if (!exists)
             return NotFound(new { error = "User not found" });
-        var targetWidth = width.GetValueOrDefault(420);
-        var targetHeight = height.GetValueOrDefault(420);
+        var targetWidth = width.GetValueOrDefault(300);
+        var targetHeight = height.GetValueOrDefault(300);
         var configBuilder = new AvatarRenderConfigBuilder();
         var config = await configBuilder
             .BuildAvatarRenderConfigAsync(connStr, userId, "avatar", targetWidth, targetHeight, cancellationToken)
@@ -528,8 +528,8 @@ public class ThumbnailsController : ControllerBase
         if (!exists)
             return NotFound(new { error = "User not found" });
         
-        var targetWidth = width.GetValueOrDefault(420);
-        var targetHeight = height.GetValueOrDefault(420);
+        var targetWidth = width.GetValueOrDefault(300);
+        var targetHeight = height.GetValueOrDefault(300);
         var configBuilder = new AvatarRenderConfigBuilder();
         var config = await configBuilder
             .BuildAvatarRenderConfigAsync(connStr, userId, "avatar", targetWidth, targetHeight, cancellationToken)
@@ -720,8 +720,8 @@ public class ThumbnailsController : ControllerBase
         if (!exists)
             return NotFound(new { error = "User not found" });
 
-        var targetWidth = width.GetValueOrDefault(352);
-        var targetHeight = height.GetValueOrDefault(352);
+        var targetWidth = width.GetValueOrDefault(300);
+        var targetHeight = height.GetValueOrDefault(300);
 
         var configBuilder = new AvatarRenderConfigBuilder();
         var config = await configBuilder
@@ -959,8 +959,8 @@ public class ThumbnailsController : ControllerBase
         if (!exists)
             return NotFound();
 
-        var w = Math.Clamp(x > 0 ? x : width, 1, 2048);
-        var h = Math.Clamp(y > 0 ? y : height, 1, 2048);
+        var w = Math.Clamp(x > 0 ? x : width, 1, 300);
+        var h = Math.Clamp(y > 0 ? y : height, 1, 300);
         var configBuilder = new AvatarRenderConfigBuilder();
         var config = await configBuilder
             .BuildAvatarRenderConfigAsync(connStr, userId, "avatar", w, h, cancellationToken)

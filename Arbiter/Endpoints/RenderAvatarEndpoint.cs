@@ -31,7 +31,7 @@ namespace RCCArbiter.Endpoints
                 case "headshot":
                     defaultX = "1024"; defaultY = "1024"; break;
                 case "avatar":
-                    defaultX = "420"; defaultY = "420"; break;
+                    defaultX = "300"; defaultY = "300"; break;
                 case "full":
                 case "fullbody":
                     defaultX = "1024"; defaultY = "1024"; break;
@@ -43,6 +43,13 @@ namespace RCCArbiter.Endpoints
             }
             var x = req.Query.TryGetValue("x", out var xv) ? xv.ToString() : defaultX;
             var y = req.Query.TryGetValue("y", out var yv) ? yv.ToString() : defaultY;
+            // 352 and 420 avatar renders currently show the back of the head.
+            // Sizes at or below 300 show the face, so cap avatar renders there.
+            if (string.Equals(type, "avatar", StringComparison.OrdinalIgnoreCase))
+            {
+                if (int.TryParse(x, out var avatarX) && avatarX > 300) x = "300";
+                if (int.TryParse(y, out var avatarY) && avatarY > 300) y = "300";
+            }
 
             // baseUrl preference: appsettings -> query -> inferred from request
             string? configuredBase = _configuration?["Arbiter:BaseUrl"];

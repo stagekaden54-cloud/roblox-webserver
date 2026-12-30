@@ -37,8 +37,8 @@ public class ThumbnailCompatController : ControllerBase
         if (userId <= 0)
             return BadRequest(new { error = "userId is required" });
 
-        var w = width.GetValueOrDefault(352);
-        var h = height.GetValueOrDefault(352);
+        var w = width.GetValueOrDefault(300);
+        var h = height.GetValueOrDefault(300);
         const string format = "png";
 
         // Prefer Url.Action to generate the correct path to bust-thumbnail/image

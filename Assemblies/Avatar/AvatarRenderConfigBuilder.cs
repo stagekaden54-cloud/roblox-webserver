@@ -31,6 +31,13 @@ namespace Avatar
             if (string.IsNullOrWhiteSpace(renderType))
                 throw new ArgumentException("renderType is required", nameof(renderType));
 
+            // Avatar renders above 300px currently face the wrong way.
+            if (string.Equals(renderType, "avatar", StringComparison.OrdinalIgnoreCase))
+            {
+                if (width > 300) width = 300;
+                if (height > 300) height = 300;
+            }
+
             var avatarStateFull = await _avatarRepository
                 .GetAvatarAsync(connectionString, userId, cancellationToken)
                 .ConfigureAwait(false);
