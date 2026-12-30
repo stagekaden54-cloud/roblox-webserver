@@ -35,15 +35,23 @@ if gear then
     Player.Character.Torso["Right Shoulder"].CurrentAngle = math.rad(90)
 end
 
--- The last visible bust used this camera setup and looked along Torso.lookVector,
--- which showed the back of the avatar. Place the camera on the opposite side.
+-- Control camera: this is the setup that last produced a visible bust.
 local focus = Player.Character.Torso.CFrame
 local Camera = Instance.new("Camera", Player.Character)
 Camera.Name = "ThumbnailCamera"
 Camera.CameraType = Enum.CameraType.Scriptable
-Camera.CoordinateFrame = CFrame.new((focus - focus.lookVector * 12).p, focus.p)
+Camera.CoordinateFrame = CFrame.new((focus + focus.lookVector * 12).p, focus.p)
 Camera.FieldOfView = 40
 workspace.CurrentCamera = Camera
+
+local head = Player.Character:FindFirstChild("Head")
+print(("[%s] torso=%s look=%s cam=%s head=%s"):format(
+	jobId,
+	tostring(focus.p),
+	tostring(focus.lookVector),
+	tostring(Camera.CoordinateFrame.p),
+	head and tostring(head.CFrame.p) or "missing"
+))
 
 print(("[%s] Rendering ..."):format(jobId))
 local result = game:GetService("ThumbnailGenerator"):Click(format, x, y, true)
