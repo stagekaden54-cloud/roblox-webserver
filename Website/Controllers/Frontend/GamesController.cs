@@ -1063,6 +1063,10 @@ namespace RobloxWebserver.Controllers
                     CreatorName = g.CreatorName,
                     CreatorID = g.CreatorUserId,
                     ImageId = g.PlaceId,
+                    PlayerCount = 0,
+                    Plays = g.VisitCount,
+                    ThumbnailUrl = $"/Thumbs/Asset.ashx?x=150&y=150&asset={g.PlaceId}",
+                    ThumbnailIsFinal = true,
                     TotalUpVotes = g.UpVotes,
                     TotalDownVotes = g.DownVotes
                 }).ToList();
@@ -1098,6 +1102,13 @@ namespace RobloxWebserver.Controllers
                 DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
             });
             return Content(json, "application/json");
+        }
+
+        [HttpGet("all-sorts")]
+        [AllowAnonymous]
+        public IActionResult AllSorts()
+        {
+            return DefaultSorts();
         }
 
         /// <summary>

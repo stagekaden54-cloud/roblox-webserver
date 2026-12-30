@@ -50,6 +50,16 @@ namespace RobloxWebserver.Controllers
             return View("~/Views/Pages/Games.cshtml");
         }
 
+        [HttpGet("PlaceItem.aspx")]
+        [HttpGet("placeitem.aspx")]
+        public IActionResult PlaceItem([FromQuery] long id)
+        {
+            if (id <= 0)
+                return NotFound();
+
+            return Redirect($"/games/{id}");
+        }
+
         [HttpPost("Games.aspx")]
         public IActionResult GamesPagePost()
         {
