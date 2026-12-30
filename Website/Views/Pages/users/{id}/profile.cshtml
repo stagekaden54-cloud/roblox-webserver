@@ -487,7 +487,7 @@
                                     </div>
                                     <div class="col-sm-6 section-content profile-avatar-left">
                                         @{
-                                            var avatarRetryUrl = $"/avatar-thumbnail/json?userId={ViewBag.ProfileUserId}&width=352&height=352&format=png";
+                                            var avatarRetryUrl = $"/avatar-thumbnail/json?userId={ViewBag.ProfileUserId}&width=300&height=300&format=png";
                                             var cacheBuster = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                                         }
                                         <div id=UserAvatar class=thumbnail-holder data-reset-enabled-every-page data-3d-thumbs-enabled data-url="/thumbnail/user-avatar?userId=@ViewBag.ProfileUserId&amp;thumbnailFormatId=124&amp;width=300&amp;height=300" style=width:300px;height:300px><span class=thumbnail-span data-3d-url="/avatar-thumbnail-3d/json?userId=@ViewBag.ProfileUserId" data-orig-retry-url="@avatarRetryUrl" data-retry-url="@(avatarRetryUrl)&_=@cacheBuster"><img alt=@userName src="@ViewBag.AvatarThumbnailUrl"></span> <span class="enable-three-dee btn-control btn-control-small">3D</span></div>

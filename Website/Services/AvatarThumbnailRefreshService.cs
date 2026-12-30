@@ -89,7 +89,7 @@ public sealed class AvatarThumbnailRefreshService
         {
             var configBuilder = new AvatarRenderConfigBuilder();
             var config = await configBuilder
-                .BuildAvatarRenderConfigAsync(connStr!, userId, "avatar", 420, 420, cancellationToken)
+                .BuildAvatarRenderConfigAsync(connStr!, userId, "avatar", 300, 300, cancellationToken)
                 .ConfigureAwait(false);
             avatarConfigHash = config.configHash;
         }
@@ -168,7 +168,7 @@ public sealed class AvatarThumbnailRefreshService
         // break the caller since this is an optimization for smoother loading.
         try
         {
-            var avatarSave = await _thumbnailService.RenderAvatarAsync("avatar", userId, 420, 420, cancellationToken).ConfigureAwait(false);
+            var avatarSave = await _thumbnailService.RenderAvatarAsync("avatar", userId, 300, 300, cancellationToken).ConfigureAwait(false);
             var avatarUrl = CombineUrl(baseUrl!, avatarSave.FileName);
             await ThumbnailQueries.SetUserThumbnailUrlAsync(connStr!, userId, avatarUrl, cancellationToken).ConfigureAwait(false);
 
@@ -178,7 +178,7 @@ public sealed class AvatarThumbnailRefreshService
                 try
                 {
                     var cacheRepo = new AvatarThumbnailCacheRepository();
-                    await cacheRepo.UpsertAsync(connStr!, avatarConfigHash, avatarSave.Hash, avatarSave.FileName, "avatar", 420, 420, userId, cancellationToken).ConfigureAwait(false);
+                    await cacheRepo.UpsertAsync(connStr!, avatarConfigHash, avatarSave.Hash, avatarSave.FileName, "avatar", 300, 300, userId, cancellationToken).ConfigureAwait(false);
                 }
                 catch { }
             }

@@ -103,8 +103,15 @@ public sealed class ThumbnailService : IThumbnailService
     {
         var arbiterUrl = _configuration?["Thumbnails:ArbiterUrl"] ?? "http://localhost:5000";
 
+        var renderType = type ?? "headshot";
+        if (!string.Equals(renderType, "headshot", StringComparison.OrdinalIgnoreCase))
+        {
+            if (x.HasValue && x.Value > 300) x = 300;
+            if (y.HasValue && y.Value > 300) y = 300;
+        }
+
         var qb = new StringBuilder();
-        qb.Append("type=").Append(Uri.EscapeDataString(type ?? "headshot"));
+        qb.Append("type=").Append(Uri.EscapeDataString(renderType));
         qb.Append("&userId=").Append(Uri.EscapeDataString(userId.ToString()));
         if (x.HasValue) qb.Append("&x=").Append(x.Value);
         if (y.HasValue) qb.Append("&y=").Append(y.Value);

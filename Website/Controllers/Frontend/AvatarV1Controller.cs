@@ -300,7 +300,7 @@ public class AvatarV1Controller : ControllerBase
             {
                 var configBuilder = new AvatarRenderConfigBuilder();
                 var config = await configBuilder
-                    .BuildAvatarRenderConfigAsync(connStr, targetUserId, "avatar", 420, 420, cancellationToken)
+                    .BuildAvatarRenderConfigAsync(connStr, targetUserId, "avatar", 300, 300, cancellationToken)
                     .ConfigureAwait(false);
                 avatarConfigHash = config.configHash;
             }
@@ -341,7 +341,7 @@ public class AvatarV1Controller : ControllerBase
                         try
                         {
                             var cacheRepo = new AvatarThumbnailCacheRepository();
-                            await cacheRepo.UpsertAsync(connStr!, avatarConfigHash, save.Hash, save.FileName, "avatar", 420, 420, targetUserId, cancellationToken);
+                            await cacheRepo.UpsertAsync(connStr!, avatarConfigHash, save.Hash, save.FileName, "avatar", 300, 300, targetUserId, cancellationToken);
                         }
                         catch { }
                     }
@@ -383,7 +383,7 @@ public class AvatarV1Controller : ControllerBase
 
                     try
                     {
-                        var avatarSave = await _thumbnailService.RenderAvatarAsync("avatar", targetUserId, 420, 420, cancellationToken: cancellationToken);
+                        var avatarSave = await _thumbnailService.RenderAvatarAsync("avatar", targetUserId, 300, 300, cancellationToken: cancellationToken);
                         var avatarUrl = CombineUrl(baseUrl!, avatarSave.FileName);
                         await ThumbnailQueries.SetUserThumbnailUrlAsync(connStr!, targetUserId, avatarUrl, cancellationToken);
 
@@ -392,7 +392,7 @@ public class AvatarV1Controller : ControllerBase
                             try
                             {
                                 var cacheRepo = new AvatarThumbnailCacheRepository();
-                                await cacheRepo.UpsertAsync(connStr!, avatarConfigHash, avatarSave.Hash, avatarSave.FileName, "avatar", 420, 420, targetUserId, cancellationToken);
+                                await cacheRepo.UpsertAsync(connStr!, avatarConfigHash, avatarSave.Hash, avatarSave.FileName, "avatar", 300, 300, targetUserId, cancellationToken);
                             }
                             catch { }
                         }
