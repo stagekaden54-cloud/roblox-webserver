@@ -35,19 +35,21 @@ if gear then
     Player.Character.Torso["Right Shoulder"].CurrentAngle = math.rad(90)
 end
 
--- Exact camera used by the working headshot render.
-local FOV = 52.5
-local CameraAngle = Player.Character.Head.CFrame
-local CameraPosition = Player.Character.Head.CFrame + (CFrame.Angles(0, -0.2, 0).lookVector.unit * 3)
+-- Same front direction as the working headshot camera, pulled back for the full body.
+local head = Player.Character.Head
+local torso = Player.Character.Torso
+local front = CFrame.Angles(0, -0.2, 0).lookVector.unit
+local aim = Vector3.new(torso.CFrame.p.x, torso.CFrame.p.y - 0.2, torso.CFrame.p.z)
+local camPos = aim + front * 12
 
 local Camera = Instance.new("Camera", Player.Character)
 Camera.Name = "ThumbnailCamera"
 Camera.CameraType = Enum.CameraType.Scriptable
-Camera.CoordinateFrame = CFrame.new(CameraPosition.p, CameraAngle.p)
-Camera.FieldOfView = FOV
+Camera.CoordinateFrame = CFrame.new(camPos, aim)
+Camera.FieldOfView = 52.5
 workspace.CurrentCamera = Camera
 
-print(("[%s] headshot-camera cam=%s aim=%s"):format(jobId, tostring(Camera.CoordinateFrame.p), tostring(CameraAngle.p)))
+print(("[%s] fullbody-camera cam=%s aim=%s head=%s"):format(jobId, tostring(camPos), tostring(aim), tostring(head.CFrame.p)))
 
 print(("[%s] Rendering ..."):format(jobId))
 local result = game:GetService("ThumbnailGenerator"):Click(format, x, y, true)
