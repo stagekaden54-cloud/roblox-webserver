@@ -36,6 +36,14 @@ if gear then
 end
 
 
+local focus = Player.Character.Torso.CFrame
+local Camera = Instance.new("Camera", Player.Character)
+Camera.Name = "ThumbnailCamera"
+Camera.CameraType = Enum.CameraType.Scriptable
+Camera.CoordinateFrame = CFrame.new((focus + focus.lookVector * 12).p, focus.p)
+Camera.FieldOfView = 40
+workspace.CurrentCamera = Camera
+
 print(("[%s] Rendering ..."):format(jobId))
 local result = game:GetService("ThumbnailGenerator"):Click(format, x, y, true)
 print(("[%s] Done!"):format(jobId))
